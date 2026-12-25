@@ -23,5 +23,5 @@ export function show(img, c) { img.src = small(c); }
 export async function share(c, message) {
   const words = `${message} ${HOME}`.trim();
   if (can) try { const file = new File([c.blob], 'tea-break-720.jpg', { type: 'image/jpeg' }), data = { text: words }; if (navigator.canShare?.({ files: [file], text: words })) data.files = [file]; await navigator.share(data); return 'Shared!'; } catch (e) { if (e.name === 'AbortError') return ''; }
-  try { await navigator.clipboard.writeText(words); return 'Copied'; } catch { return 'Hold the picture'; }
+  try { await navigator.clipboard.writeText(words); return 'Score copied, ready to paste'; } catch { return 'Hold the picture'; }
 }

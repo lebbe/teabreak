@@ -4,7 +4,7 @@ import { LOOKS, OUTFITS, dress } from './figure.js';
 import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE } from './unlocks.js';
 import { STAR, POWER, road, filled, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
 import { load, save, RULES } from './store.js';
-import { picture, show, share, shareLabel, holdTip, text, fonts } from './share.js';
+import { picture, show, share, holdTip, text, fonts } from './share.js';
 import { VERSION, newer, update } from './version.js';
 import * as sound from './sound.js';
 
@@ -101,33 +101,29 @@ function showCall(pleased) { // the swipe that does it stands beside each trick
   $('call').innerHTML = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div>${parts.map(([t, d]) => `<span>${t[0].toUpperCase() + t.slice(1)}${sign(d)}</span>`).join('')}</div>`; $('call').classList.toggle('last', c.left < 2); $('call').hidden = state !== 'run';
 }
 // ---- after a run: what came of it, how far it brought him, and one big button for what comes next ----
-let on = null;
 async function finish() {
-  state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars); if (best) store.bests[s.where] = s.score; on = onward(t, who, s.where, got);
+  state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars), on = onward(t, who, s.where, got); if (best) store.bests[s.where] = s.score;
   for (const g of got) if (g.kind === 'pipe') news.pipe.push(g.id); else if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`);
   if (on?.fresh) go(on); save(store); // the new place is the next stop, also if the game is closed now
   const c = await picture(s, { look: look(), depth, trail, where: s.where === 'sunny' ? '' : s.pipe.name }); if (s !== run || state !== 'over') return; shot = c; show($('photo'), c); $('photo').alt = `${num(s.score)} points. Can you beat me?`;
   $('why').textContent = WHY[s.by] || ''; $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
   const big = got.find(g => g.kind === 'rider') || got.find(g => g.kind === 'pipe'), m = next(t, who, s.where);
   $('got').innerHTML = doneNow.map(q => `<div class="star">${STAR}<span>${q}</span></div>`).join('') + (big ? `<div class="big"><span class="pic">${big.kind === 'pipe' ? pipePic(big.id) : face(dress(big.id, 'own'))}</span><span>${big.kind === 'pipe' ? `The ${PIPES[big.id].name} is open!` : `${RIDERS[big.id].name} wants to ride!`}<small>${big.kind === 'pipe' ? PIPES[big.id].what : POWER[big.id]}</small></span></div>` : '')
-    + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>${OUTFITS[g.id].name}</span><button data-put="${g.id}">Wear it</button></div>`).join('');
+    + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
   $('trip').innerHTML = road(t, who, s.where, { from: stars, fresh: got.map(g => g.id) });
-  $('again').textContent = !on ? 'Try again' : on.kind === 'rider' ? `Ride with ${RIDERS[on.id].name}` : on.fresh ? `Unlock the ${PIPES[on.id].name}` : 'Pick a pipe'; $('stay').textContent = on ? `${short(s.where)} again` : 'Pick a pipe';
-  state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('share').textContent = shareLabel; only('end', 'version'); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
+  state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('trip').querySelector('.line i'); if (i) i.style.width = `${filled(who, count(t, who))}%`; }));
 }
 function go(o) { if (o.kind === 'rider') { store.who = o.id; news.rider = news.rider.filter(id => id !== o.id); } else mine().where = o.id; save(store); }
 const early = () => performance.now() - endAt < 450; // not by the same tap that ended the run
-$('again').onclick = () => { if (early()) return; sound.unlock(); if (!on) return ready(); go(on); pick(); };
-$('stay').onclick = () => { if (early()) return; sound.unlock(); if (!on) return pick(); store.who = s.who; mine().where = s.where; ready(); };
-$('got').onclick = e => { const b = e.target.closest('[data-put]'); if (!b) return; mine(s.who).wear = b.dataset.put; save(store); news.outfit = news.outfit.filter(id => id !== `${b.dataset.put}.${s.who}`); for (const o of $('got').querySelectorAll('[data-put]')) o.textContent = o === b ? 'On!' : 'Wear it'; sound.play('arm'); };
-$('share').onclick = async () => { const r = await share(shot, text(s)); if (r) { $('share').textContent = r; setTimeout(() => { $('share').textContent = shareLabel; }, 2200); } };
+$('again').onclick = () => { if (early()) return; sound.unlock(); pick(); };
+$('snap').onclick = async () => { if (early()) return; const r = await share(shot, text(s)); if (r) { $('tip').textContent = r; setTimeout(() => { $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; }, 2600); } }; // the picture is what one shares, so the picture is the button
 
 // ---- the journey on the first screen, and three small sheets: missions, riders, clothes ----
 const no = b => { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); sound.play('stand'); };
 function travel(e, after) { const b = e.target.closest('[data-pipe],[data-rider],[data-wear]'); if (!b) return; if (b.classList.contains('shut')) return no(b); const { pipe, rider, wear } = b.dataset; if (pipe) mine().where = pipe; if (rider) { store.who = rider; news.rider = news.rider.filter(id => id !== rider); } if (wear) mine().wear = wear; save(store); sound.unlock(); sound.play('arm'); after(); }
-$('pipes').onclick = e => travel(e, ready); $('trip').onclick = e => { if (!early()) travel(e, pick); };
+$('pipes').onclick = e => travel(e, ready);
 let open = '';
 function sheet(kind) {
   open = kind; const t = store.done, who = store.who; $('title').textContent = kind === 'riders' ? 'Riders' : `Clothes for ${RIDERS[who].name}`; $('sub').textContent = kind === 'clothes' ? `${count(t, who)} stars so far` : '';
@@ -166,6 +162,6 @@ function frame(now) {
 async function check() { const v = await newer(); if (v && (state === 'start' || state === 'end') && $('sheet').hidden) { $('update').textContent = `Update to v${v}`; $('update').hidden = false; } }
 $('update').onclick = () => { $('update').textContent = 'Updating'; update(); };
 
-$('version').textContent = `v${VERSION}`; $('tip').hidden = !holdTip; try { if (history.state) history.replaceState(null, ''); } catch { /* fine */ } speaker(); home(); fonts().then(resize);
+$('version').textContent = `v${VERSION}`; try { if (history.state) history.replaceState(null, ''); } catch { /* fine */ } speaker(); home(); fonts().then(resize);
 new ResizeObserver(resize).observe(stage); requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('debug')) window.game = { get s() { return s; }, get state() { return state; }, input, store, pause, resume }; // for the scripts that test the game

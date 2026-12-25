@@ -20,7 +20,8 @@ npm test
 | --- | --- |
 | `js/sim.js` | The rules. No drawing, no clock, no chance |
 | `js/unlocks.js` | Missions, stars and the journey |
-| `js/scene.js` | The four pipes: light, weather and crowd |
+| `js/scene.js` | The four pipes: light and weather |
+| `js/crowd.js` | Twenty people and a dog, and how they react |
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
