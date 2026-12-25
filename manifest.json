@@ -1,0 +1,16 @@
+{
+  "name": "Tea Break 720",
+  "short_name": "Tea Break 720",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c1235",
+  "theme_color": "#1c1235",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

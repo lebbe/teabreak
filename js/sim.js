@@ -1,0 +1,141 @@
+// The rules. No drawing, no clock, no chance: the same thumb always gives the same run.
+// The rider moves along the U of the pipe: p is the distance along the snow from the middle, v the speed (right is positive).
+export const DT = 1 / 60, G = 1400, AIR_G = 1000, R = 190, FLAT = 70, VERT = 26, EDGE = FLAT + R * Math.PI / 2 + VERT, LIP = R + VERT, WALL = FLAT + R, METER = 40;
+export const MINUTE = 60, FLIP_WINDOW = .13, POP_WINDOW = .2, PERFECT = .05, GRAB = .45;
+const POP = 135, PUSH = 275, DRAG = .0003;
+
+// What each rider can do. up and down are the swipes in the air. flips: how many somersaults in one jump
+export const RIDERS = {
+  billie: { name: 'Billie', up: 'method', down: 'indy', flips: 1, flipT: .84, spinT: .54, push: 1 },
+  tank: { name: 'Tank', up: 'nose', down: 'tail', flips: 3, flipT: .78, spinT: .62, push: 1 },
+  gerd: { name: 'Gerd', up: 'tea', down: 'selfie', flips: 1, flipT: .88, spinT: .4, push: 1 },
+  yeti: { name: 'Yeti', up: 'starfish', down: 'superman', flips: 1, flipT: .94, spinT: .66, push: 1.12 }
+};
+export const TRICKS = { method: ['Method', 300], indy: ['Indy', 250], nose: ['Nose grab', 280], tail: ['Tail grab', 280], tea: ['Tea break', 400], selfie: ['Selfie', 350], starfish: ['Starfish', 350], superman: ['Superhero', 450] };
+
+// The pipes. win: how long the right moment at the edge lasts, tol: how much of a turn may be missing on landing, pts: what it pays
+export const PIPES = {
+  sunny: { name: 'Sunny pipe', what: 'Where it all starts', push: 1, win: 1, tol: 1, pts: 1 },
+  ice: { name: 'Ice pipe', what: 'Faster, but less room for mistakes', push: 1.14, win: .65, tol: .6, pts: 1.4 },
+  storm: { name: 'Storm pipe', what: 'Spin with the wind. It turns', push: 1, win: 1, tol: 1, pts: 1.2, wind: true },
+  night: { name: 'Night pipe', what: 'Nothing tells you when to let go', push: 1, win: 1, tol: 1, pts: 1.2, dark: true }
+};
+export function ground(p) { // where on the U: x, height, and how steep
+  const a = Math.abs(p), k = Math.sign(p) || 1; if (a <= FLAT) return { x: p, y: 0, a: 0 };
+  const t = (a - FLAT) / R; if (t < Math.PI / 2) return { x: k * (FLAT + R * Math.sin(t)), y: R * (1 - Math.cos(t)), a: k * t };
+  return { x: k * WALL, y: R + a - FLAT - R * Math.PI / 2, a: k * Math.PI / 2 };
+}
+export const create = (who = 'billie', where = 'sunny', seed = 1) => ({ who, me: RIDERS[who], where, pipe: PIPES[where], luck: seed * 7919 % 2147483646 + 1, wind: PIPES[where].wind ? (seed % 2 ? 1 : -1) : 0, call: null, asked: 0, wait: 2, lastT: 0, last: '', perfectRow: 0, p: -EDGE, v: 90, dir: 1, face: 1, bend: 0, rise: 0, held: false, arm: null, popped: false, flipNext: null, air: null, tick: 0, left: MINUTE, score: 0, flow: 0, seen: {}, mode: 'run', by: '', rest: 0, events: [],
+  stats: { flips: 0, spins: 0, grabs: 0, perfect: 0, landed: 0, height: 0, maxSpin: 0, double: 0, kinds: 0, best: 0, bestName: '', pleased: 0, flipKinds: {}, grabCount: {}, doubles: 0, perfectRow: 0 } });
+
+const say = (s, type, more) => s.events.push({ type, ...more });
+function fall(s, by) { s.mode = 'fall'; s.by = by; s.rest = 0; s.tumble = s.dir; s.air = null; s.arm = null; say(s, 'crash', { by }); }
+// Seconds until the edge, or Infinity when he is on the way down or can't get there
+export function toEdge(s) { if (s.air || s.p * s.v <= 0) return Infinity; const left = EDGE - Math.abs(s.p); return left / Math.max(1, Math.abs(s.v)); }
+export const reaches = (s, extra = 0) => (Math.abs(s.v) + extra) ** 2 > 2 * G * (LIP - ground(s.p).y);
+
+function letGo(s) {
+  const w = s.pipe.win, t = toEdge(s), arm = s.arm; s.arm = null; s.rise = 1;
+  if (s.air) { if (arm) startFlip(s, arm); else if (s.air.spin) s.air.spin.on = false; return; } // held over the edge: the flip starts late, and without the extra height
+  if (arm && t > FLIP_WINDOW * w) return fall(s, s.p * s.v > 0 && !reaches(s, POP) ? 'slow' : 'early');
+  if (t > POP_WINDOW * w || s.popped) { say(s, 'stand'); return; }
+  const q = t <= PERFECT * w ? 1 : 1 - (t / w - PERFECT) / (POP_WINDOW - PERFECT) * .8; if (arm && !reaches(s, POP * q)) return fall(s, 'slow');
+  s.popped = true; s.v += Math.sign(s.v) * POP * q; s.flipNext = arm; if (q === 1) { s.stats.perfect++; s.perfect = true; s.stats.perfectRow = Math.max(s.stats.perfectRow, ++s.perfectRow); } else s.perfectRow = 0; say(s, 'pop', { q });
+}
+function startFlip(s, { dir, n }) { s.air.flip = { dir, n, done: 0, goal: 360 * n, rate: 360 / (s.me.flipT * [1, .8, .72][n - 1]) }; say(s, 'flip'); }
+
+export function swipe(s, way) { // up, down, left, right
+  if (s.mode !== 'run') return; const a = s.air;
+  if (!a || s.arm) { // on the snow (or still holding a wound-up flip): wind up. The same way again: a double or a triple, for those who can. Sideways: never mind
+    if (way === 'left' || way === 'right') { s.arm = null; return; } if (!s.held) return;
+    const n = s.arm?.dir === way ? Math.min(s.me.flips, s.arm.n + 1) : 1; s.arm = { dir: way, n }; say(s, 'arm'); return;
+  }
+  if (way === 'left' || way === 'right') { const d = way === 'right' ? 1 : -1; if (!a.spin) a.spin = { dir: d, done: 0, goal: 360, on: s.held }; else if (a.spin.dir === d && a.spin.goal < 1800) { if (a.spin.on) return; a.spin.goal += 360; a.spin.on = s.held; } else return; say(s, 'spin'); return; }
+  const id = s.me[way]; if (a.grab) { if (a.grab.t > GRAB * .4 && a.grab.id !== id) a.next = id; } else if (!a.did.includes(id)) { a.grab = { id, t: 0 }; say(s, 'grab'); }
+}
+
+// ---- the crowd asks for a trick, and he has two jumps to show it ----
+const draw = s => (s.luck = s.luck * 48271 % 2147483647) / 2147483647, pick = (s, list) => list[Math.floor(draw(s) * list.length)];
+export const gust = (s, dir) => s.wind ? dir === s.wind ? 1.35 : .7 : 1;
+export const fits = (call, jump) => !!jump && (!call.flip || jump.flip?.dir === call.flip.dir && jump.flip.n >= call.flip.n) && jump.spin >= call.spin && call.grabs.every(g => jump.grabs.includes(g));
+export function takes(s, c) { return Math.max(c.flip ? s.me.flipT * [1, 1.6, 2.16][c.flip.n - 1] : 0, c.spin / 360 * s.me.spinT / (s.wind ? 1.35 : 1) + (c.spin ? .15 : 0), c.grabs.length * GRAB + (c.grabs.length ? .25 : 0)); }
+function ask(s) {
+  const level = s.stats.pleased, parts = level < 1 ? 1 : level < 4 ? 2 : 3;
+  for (let i = 0; i < 30; i++) {
+    const kinds = ['flip', 'spin', 'grab'], c = { flip: null, spin: 0, grabs: [], left: 2 }; while (kinds.length > parts) kinds.splice(Math.floor(draw(s) * kinds.length), 1);
+    if (kinds.includes('flip')) c.flip = { dir: pick(s, ['up', 'down']), n: level > 1 && s.me.flips > 1 && draw(s) < .5 ? 2 : 1 };
+    if (kinds.includes('spin')) c.spin = 360 * (1 + Math.floor(draw(s) * Math.min(4, 1 + level * .6)));
+    if (kinds.includes('grab')) c.grabs = level > 2 && draw(s) < .4 ? [s.me.up, s.me.down] : [pick(s, [s.me.up, s.me.down])];
+    const id = JSON.stringify(c); if (id === s.last || takes(s, c) > s.lastT - .12) continue; s.last = id; s.call = c; s.asked++; say(s, 'call'); return;
+  }
+}
+function crowd(s, jump, pts) {
+  if (!s.call) { if (--s.wait <= 0) ask(s); return; }
+  if (fits(s.call, jump)) { const n = ++s.stats.pleased, more = Math.round(pts / 20) * 10 + 1000 * n; s.score += more; s.call = null; s.wait = 1; say(s, 'pleased', { more, n }); } else if (--s.call.left <= 0) { s.call = null; s.wait = 1; say(s, 'missed'); }
+}
+
+function land(s) {
+  const a = s.air, side = a.side, flipLeft = a.flip ? a.flip.goal - a.flip.done : 0, spinLeft = a.spin ? a.spin.goal - a.spin.done : 0; s.p = side * EDGE; s.v = -side * Math.abs(a.vz); s.dir = -side; s.popped = false; s.arm = null; s.stats.height = Math.max(s.stats.height, a.top / METER);
+  if (flipLeft > 32 * s.pipe.tol) return fall(s, 'flip'); if (spinLeft > 50 * s.pipe.tol) return fall(s, 'spin'); if (a.grab && a.grab.t < GRAB - .1) return fall(s, 'grab');
+  if (a.grab) a.did.push(a.grab.id); s.air = null; s.v *= .98; s.lastT = a.T; if (s.pipe.wind && draw(s) < .5) s.wind = -s.wind; // the knees bend by themselves
+  const parts = []; let base = 0, st = s.stats;
+  if (a.flip) { const n = a.flip.n; parts.push(`${['', 'Double ', 'Triple '][n - 1]}${a.flip.dir === 'up' ? 'frontflip' : 'backflip'}`); base += [600, 1500, 3000][n - 1]; st.flips += n; if (n > 1) st.double++; st.flipKinds[a.flip.dir] = 1; }
+  if (a.spin) { const n = a.spin.goal / 360; parts.push(String(a.spin.goal)); base += 300 * n * (1 + (n - 1) * .35); st.spins += n; st.maxSpin = Math.max(st.maxSpin, a.spin.goal); }
+  for (const id of a.did) { parts.push(TRICKS[id][0]); base += TRICKS[id][1]; st.grabs++; st.grabCount[id] = (st.grabCount[id] || 0) + 1; }
+  const m = a.top / METER; if (!parts.length) { s.flow = 0; s.score += Math.round(m * 10); say(s, 'land', { pts: Math.round(m * 10) }); crowd(s, null, 0); return; }
+  const tea = a.spin?.goal === 720 && a.did.includes('tea'); // the trick that gave the game its name
+  let name = parts.join(' + ').replace(/^720 \+ Tea break$/, 'Tea Break 720'); name = name[0].toUpperCase() + name.slice(1);
+  const times = s.seen[name] = (s.seen[name] || 0) + 1, fresh = [1, .5, .25, .1][Math.min(3, times - 1)], rough = flipLeft > 14 || spinLeft > 25; st.kinds = Object.keys(s.seen).length; st.landed++;
+  if (rough) { s.flow = 0; s.v *= .8; } const flow = 1 + s.flow * .1;
+  const pts = Math.round(base * (1 + (parts.length - 1) * .25) * (1 + m / 12) * fresh * flow * (rough ? .5 : 1) * (a.perfect ? 1.2 : 1) * s.pipe.pts / 10) * 10;
+  if (!rough) s.flow = Math.min(5, s.flow + 1); s.score += pts; if (pts > st.best) { st.best = pts; st.bestName = name; }
+  const jump = { flip: a.flip && { dir: a.flip.dir, n: a.flip.n }, spin: a.spin?.goal || 0, grabs: a.did, top: m };
+  say(s, 'trick', { name, pts, rough, again: times > 1, jump, tea: tea && !rough }); crowd(s, jump, pts);
+}
+
+// input: { held, press, release, swipes: [] }. The caller empties press, release and swipes after each step.
+export function step(s, input) {
+  s.events = []; if (s.mode === 'over') return s; s.tick++;
+  if (s.mode === 'fall' || s.mode === 'glide') { s.rest += DT; s.p *= Math.exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.bend = 0; s.face += (s.dir - s.face) * .15; if (s.rest > 1.5) { s.mode = 'over'; say(s, 'over'); } return s; }
+  const was = Math.ceil(s.left); s.left = Math.max(0, MINUTE - s.tick * DT); if (s.left < 5.01 && s.left > 0 && Math.ceil(s.left) !== was) say(s, 'tick');
+  if (input.press) s.held = true; for (const w of input.swipes || []) swipe(s, w); if (input.release && s.held) { s.held = false; letGo(s); } if (s.mode !== 'run') return s;
+  s.bend += ((s.held ? 1 : 0) - s.bend) * .25; s.rise = Math.max(0, s.rise - DT * 3);
+  if (s.air) {
+    const a = s.air; a.t += DT; a.vz -= AIR_G * DT; a.h += a.vz * DT; a.top = Math.max(a.top, a.h);
+    if (a.flip) a.flip.done = Math.min(a.flip.goal, a.flip.done + a.flip.rate * DT);
+    if (a.spin) { const q = a.spin; if (q.on) q.goal = Math.min(1800, Math.max(q.goal, (Math.floor(q.done / 360) + 1) * 360)); q.done = Math.min(q.goal, q.done + 360 / s.me.spinT * gust(s, q.dir) * DT); } // a held thumb keeps him turning
+    if (a.grab) { a.grab.t += DT; if (a.grab.t >= GRAB) { a.did.push(a.grab.id); a.grab = a.next && !a.did.includes(a.next) ? { id: a.next, t: 0 } : null; a.next = null; } }
+    if (!a.grab && a.T - a.t < .3) s.face += (-a.side - s.face) * .16;
+    if (a.h <= 0 && a.vz < 0) land(s);
+  } else {
+    const e = ground(s.p); s.v -= G * Math.sin(e.a) * DT; if (Math.abs(s.v) > 4) { const d = Math.sign(s.v); if (d !== s.dir) { s.dir = d; s.popped = false; if (s.arm) { fall(s, 'slow'); return s; } } } // turned back below the edge with a flip wound up
+    s.v += (s.held ? s.dir * PUSH * s.me.push * s.pipe.push : -Math.sign(s.v) * Math.min(Math.abs(s.v), 28)) * DT; s.v -= s.v * Math.abs(s.v) * DRAG * DT; s.p += s.v * DT; s.face += (s.dir - s.face) * .15;
+    if (Math.abs(s.p) >= EDGE && s.p * s.v > 0) {
+      const side = Math.sign(s.p), vz = Math.abs(s.v); s.p = side * EDGE; s.air = { side, h: 0, vz, t: 0, T: 2 * vz / AIR_G, top: 0, did: [], flip: null, spin: null, grab: null, next: null, perfect: s.perfect }; s.perfect = false; say(s, 'launch', { vz });
+      if (s.flipNext) { startFlip(s, s.flipNext); s.flipNext = null; }
+    }
+  }
+  if (s.left <= 0 && !s.air && s.mode === 'run') { s.mode = 'glide'; s.rest = 0; s.arm = null; say(s, 'done'); } // in the air when the bell rings: the last trick counts if it is landed
+  return s;
+}
+
+// Plays well, with one thumb and the same swipes as people. For the tests, and for setting goals that can be reached.
+// plan: what to do in each jump, { flip: { dir, n }, spin, grabs: ['up'] }. crowd: do what the crowd asks for
+export function bot(who, { late = .03, plan = MIX, crowd: listen = true, where, seed, each } = {}) {
+  const s = create(who, where, seed), airTime = () => 2 * Math.sqrt(Math.max(0, (Math.abs(s.v) + 110) ** 2 - 2 * G * (LIP - ground(s.p).y))) / AIR_G; let n = 0, want = {}, flying = false, sent = 0;
+  while (s.mode !== 'over') {
+    const i = { swipes: [] }, t = toEdge(s), a = s.air;
+    if (!a) {
+      if (flying) { flying = false; n++; } if (!s.held && t > .3) i.press = true;
+      if (s.held && t < .12 * s.pipe.win && !s.arm) { const c = listen && s.call, p = c || plan[n % plan.length], T = airTime(); want = { flip: p.flip, spin: p.spin || 0, grabs: (p.grabs || []).map(g => g === s.me.up ? 'up' : g === s.me.down ? 'down' : g) };
+        if (want.flip && takes(s, { flip: want.flip, spin: 0, grabs: [] }) > T - .05) want.flip = null; while (want.spin && takes(s, { spin: want.spin, grabs: [] }) > T - .1) want.spin -= 360; if (want.flip) for (let k = 0; k < want.flip.n; k++) i.swipes.push(want.flip.dir); sent = 0; }
+      if (s.held && t < Math.min(late, .11 * s.pipe.win)) i.release = true;
+    } else {
+      flying = true; const room = a.T - a.t; if (want.spin && !a.spin && a.t > .03) { i.press = true; i.swipes.push(s.wind < 0 ? 'left' : 'right'); }
+      if (a.spin?.on && a.spin.done > want.spin - 330) i.release = true; if (!a.grab && sent < (want.grabs || []).length && a.t > .1 && room > GRAB + .05) i.swipes.push(want.grabs[sent++]);
+    }
+    step(s, i); each?.(s);
+  }
+  return s;
+}
+const MIX = [{ spin: 720 }, { flip: { dir: 'down', n: 1 }, spin: 360 }, { grabs: ['up', 'down'] }, { flip: { dir: 'up', n: 1 }, grabs: ['down'] }, { spin: 1080, grabs: ['up'] }];

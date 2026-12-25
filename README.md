@@ -1,0 +1,37 @@
+# Tea Break 720
+
+A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four pipes, and a granny with a cup of tea.
+
+**Play the test version:** https://lebbe.github.io/teabreak/
+
+- **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
+- **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
+- The crowd asks for tricks. Doing them gives points.
+- Missions give stars. Stars open the next pipe, clothes, and the next rider. They never give points.
+
+Plain ES modules, no build step, no dependencies, client only.
+
+```bash
+npm start   # serve it
+npm test
+```
+
+| File | What |
+| --- | --- |
+| `js/sim.js` | The rules. No drawing, no clock, no chance |
+| `js/unlocks.js` | Missions, stars and the journey |
+| `js/scene.js`, `js/figure.js`, `js/art.js` | The world and the riders, drawn in code |
+| `js/menu.js` | What the menus are made of |
+| `js/main.js` | Loop, touch, screens |
+
+Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).
+
+## Testing
+
+GitHub Pages serves the branch `main`, folder `/ (root)`. Everything pushed to `main` reaches the testers within a few minutes. The version number is at the bottom of the first screen, and the game offers a button when a newer one is out.
+
+Found something? [Open an issue](https://github.com/lebbe/teabreak/issues) with the version number, the phone and the browser.
+
+## Moving to an address of its own
+
+The address of the game is written in `index.html` (`og:url` and `og:image`) and in this file. Progress is stored per address and does not follow by itself.

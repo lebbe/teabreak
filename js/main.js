@@ -1,0 +1,156 @@
+import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES } from './sim.js';
+import { drawScene, place, Effects, Trail, STAND, SPEED } from './scene.js';
+import { LOOKS, OUTFITS, dress } from './figure.js';
+import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE } from './unlocks.js';
+import { STAR, POWER, road, filled, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short } from './menu.js';
+import { load, save, RULES } from './store.js';
+import { picture, show, share, shareLabel, holdTip, text, fonts } from './share.js';
+import { VERSION, newer, update } from './version.js';
+import * as sound from './sound.js';
+
+const $ = id => document.getElementById(id), stage = $('stage'), cv = $('view'), ctx = cv.getContext('2d'), num = v => Math.floor(v).toLocaleString('en-US');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WIDE = 625, SWIPE = 14, QUICK = 130; // world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
+const store = load(), wipe = () => { for (const id of Object.keys(store)) if (id !== 'muted' && id !== 'rules') delete store[id]; store.done = tidy(null); }; // a clean sheet: only the sound setting stays
+ if (store.rules !== RULES) { store.bests = {}; store.rules = RULES; } if (store.done?.v !== 5) wipe(); store.done = tidy(store.done); if (!store.bests || typeof store.bests !== 'object') store.bests = {}; store.best = +store.best || 0; store.tries = +store.tries || 0; store.hint = +store.hint || 0;
+if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie';
+// each rider has a pipe and clothes of his own
+if (!store.own || typeof store.own !== 'object') store.own = {};
+const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
+const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
+let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [] }, stars = 0, doneNow = [];
+const look = () => dress(s.who, mine(s.who).wear);
+
+// ---- fitting the phone ----
+// Some browsers ask us to stay clear of the clock although their own address bar already keeps us below it. Then the inset counts twice.
+const notch = document.createElement('div'); notch.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-top)'; stage.append(notch);
+function topInset() { const ask = notch.offsetHeight, a = [screen.width, screen.height], full = innerHeight > innerWidth ? Math.max(...a) : Math.min(...a), clear = ask > 0 && full - innerHeight > ask + 40; document.documentElement.style.setProperty('--top', clear ? '0px' : `${ask}px`); return clear ? 0 : ask; }
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2), W = stage.clientWidth, H = stage.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); scale = Math.min(W / WIDE, H / 1010) * d; cx = cv.width / 2; cy = cv.height * .83; ceil = (topInset() + 128) * d;
+  const r = $('figure').getBoundingClientRect(), o = stage.getBoundingClientRect(); if (r.height) { const k = Math.min(scale * 2.6, (r.height - 14) * d / (STAND * 1.12)); pose = { scale: k, cy: (r.bottom - o.top - 10) * d }; } paint(1);
+}
+
+// ---- one thumb: hold to crouch, let go to stand up or jump, swipe for tricks ----
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button,#sheet,#end') || state === 'end' || finger) return; sound.unlock();
+  if (state === 'pause') resume(); if (state === 'start') begin(); if (state !== 'run') return;
+  try { stage.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
+});
+const WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
+stage.addEventListener('pointermove', e => { if (e.pointerId !== finger?.id) return; const now = performance.now(), path = finger.path; if (now - finger.last > 110) { finger.way = ''; path.length = 0; path.push({ x: finger.x, y: finger.y, t: now }); } finger.last = now; finger.x = e.clientX; finger.y = e.clientY;
+  path.push({ x: e.clientX, y: e.clientY, t: now }); while (path.length > 1 && now - path[0].t > QUICK) path.shift(); // a thumb that rests and slides slowly is not swiping
+  if (finger.way) { // has the thumb turned? Then the next swipe is measured from where it turns again
+    const back = finger.way === 'back', [dx, dy] = WAY[back ? finger.was : finger.way], at = e.clientX * dx + e.clientY * dy, gone = finger.far - at;
+    if (!back) { finger.far = Math.max(finger.far, at); if (gone > 6) { finger.was = finger.way; finger.way = 'back'; finger.ret = 0; } }
+    if (finger.way === 'back' && gone > finger.ret) { finger.ret = gone; path.splice(0, path.length - 1); if (gone >= SWIPE && dy && s.air && !s.arm) { finger.way = BACK[finger.was]; finger.far = -at; input.swipes.push(finger.way); } return; }
+  }
+  const x = e.clientX - path[0].x, y = e.clientY - path[0].y; if (Math.hypot(x, y) < SWIPE) return;
+  // one swipe is one long movement. It counts again after a stop, or when the thumb has gone back for a new one. The way back is not a swipe, except between two grabs
+  const way = Math.abs(x) > Math.abs(y) ? x > 0 ? 'right' : 'left' : y > 0 ? 'down' : 'up'; path.splice(0, path.length - 1); if (way === finger.way) return;
+  if (finger.way === 'back' && way === BACK[finger.was]) return;
+  input.swipes.push(way); finger.way = way; finger.far = e.clientX * WAY[way][0] + e.clientY * WAY[way][1]; });
+const lift = e => { if (e.pointerId !== finger?.id) return; if (state === 'run') input.release = true; finger = null; };
+stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
+stage.addEventListener('contextmenu', e => { if (e.target !== $('photo')) e.preventDefault(); });
+const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === ' ' || ARROWS[e.key]) e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape' && !$('sheet').hidden) return $('ready').onclick();
+  if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') begin(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') resume(); input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
+addEventListener('keyup', e => { if (e.key === ' ' && state === 'run') input.release = true; });
+
+const only = (...ids) => { for (const id of ['start', 'hud', 'call', 'hint', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
+const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
+function begin() { s = create(store.who, mine().where, ++store.tries); stars = count(store.done, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; input.press = input.release = false; input.swipes = []; save(store); state = 'run'; last = 0; only('hud'); hud(); teach(); showCall(); layer('play'); }
+// The first screen is where he stands on his journey. Someone who has never jumped only sees how to do it
+function home() {
+  state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); const t = store.done, who = store.who, w = mine().where, b = store.bests[w] || 0, m = next(t, who, w), novice = store.hint < 2 && !t.stars.length;
+  only('start', 'mute', 'version', ...(novice ? [] : ['top'])); $('start').classList.toggle('novice', novice); $('how').hidden = !novice; $('road').hidden = $('here').hidden = novice;
+  $('road').innerHTML = road(t, who, w); const about = who !== 'billie' && !count(t, who) ? `${RIDERS[who].name}: ${POWER[who].toLowerCase()}` : b ? `Best ${num(b)}` : PIPES[w].what;
+  $('mission').innerHTML = `<b>${PIPES[w].name}</b><small>${about}</small><span class="row">${starRow(t, who, w)}</span><span>${m || 'All missions done'}</span>`; $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + who)); resize(); check();
+}
+const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); $('pause').hidden = false; } }, resume = () => { state = 'run'; last = 0; $('pause').hidden = true; };
+addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state !== 'start') home(); }); // the phone's back button pauses, then leaves
+document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
+
+// ---- learning by doing: one thing at a time, and each only until it has been done ----
+const HINTS = [['Hold to go faster', () => s.held && s.tick > 40], ['Let go at the edge', e => e?.type === 'pop'], ['Swipe sideways in the air', e => e?.type === 'spin'], ['Swipe up or down in the air', e => e?.type === 'grab'], ['Hold, swipe down, let go at the edge', e => e?.type === 'flip'], ['Swipe sideways and hold to spin on. Let go in time', e => e?.type === 'trick' && e.jump.spin >= 720], ['Do what the crowd asks', e => e?.type === 'pleased']];
+function teach(e) { const h = HINTS[store.hint]; if (h && h[1](e)) { store.hint++; save(store); } const n = HINTS[store.hint]; $('hint').hidden = !n || state !== 'run'; if (n && $('hint').textContent !== n[0]) $('hint').textContent = n[0]; }
+
+const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', flip: 'The flip was not finished', spin: 'The spin was not finished', grab: 'Still busy when landing' };
+function react(e) {
+  const at = place(s); sound.play(e.type, e); teach(e);
+  if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
+  if (e.type === 'land') fx.puff(at.x, at.y, 8); if (e.type === 'trick') { fx.puff(at.x, at.y, 14); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
+  if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; mission(achieve(store.done, s, null)); } if (e.type === 'call' || e.type === 'pleased' || e.type === 'missed' || e.type === 'land' || e.type === 'trick') showCall(e.type === 'pleased'); if (e.type === 'crash' || e.type === 'done') { $('call').hidden = true; mission(achieve(store.done, s, null)); }
+  if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', '', '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
+}
+// ---- missions, and what the crowd asks for ----
+const SIGN = { up: 'M0 9V-8M-7 -2L0 -9L7 -2', down: 'M0 -9V8M-7 2L0 9L7 2', side: 'M-9 0H9M-4 -6L-10 0L-4 6M4 -6L10 0L4 6' }, sign = d => `<svg viewBox="-13 -13 26 26" fill="none" stroke="#c40f3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="${SIGN[d]}"/></svg>`;
+function mission(list) { if (!list.length) return; doneNow.push(...list); save(store); $('toast').innerHTML = STAR + `<span>${list.at(-1)}</span>`; $('toast').classList.remove('go'); void $('toast').offsetWidth; $('toast').classList.add('go'); sound.play('unlock'); }
+function showCall(pleased) { // the swipe that does it stands beside each trick
+  const c = s.call, m = store.hint > 1 && s.tick < 200 && next(store.done, s.who, s.where); if (!c) { $('call').hidden = !m || state !== 'run'; if (m) { $('call').classList.remove('last'); $('call').innerHTML = `<small>Mission</small><div><span>${m}</span></div>`; } return; } const flips = ['', 'Double ', 'Triple '];
+  const parts = [c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir], c.spin && [String(c.spin), 'side'], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down'])].filter(Boolean);
+  $('call').innerHTML = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div>${parts.map(([t, d]) => `<span>${t[0].toUpperCase() + t.slice(1)}${sign(d)}</span>`).join('')}</div>`; $('call').classList.toggle('last', c.left < 2); $('call').hidden = state !== 'run';
+}
+// ---- after a run: what came of it, how far it brought him, and one big button for what comes next ----
+let on = null;
+async function finish() {
+  state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars); if (best) store.bests[s.where] = s.score; on = onward(t, who, s.where, got);
+  for (const g of got) if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`);
+  if (on?.fresh) go(on); save(store); // the new place is the next stop, also if the game is closed now
+  const c = await picture(s, { look: look(), depth, trail, where: s.where === 'sunny' ? '' : s.pipe.name }); if (s !== run || state !== 'over') return; shot = c; show($('photo'), c); $('photo').alt = `${num(s.score)} points. Can you beat me?`;
+  $('why').textContent = WHY[s.by] || ''; $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
+  const big = got.find(g => g.kind === 'rider') || got.find(g => g.kind === 'pipe'), m = next(t, who, s.where);
+  $('got').innerHTML = doneNow.map(q => `<div class="star">${STAR}<span>${q}</span></div>`).join('') + (big ? `<div class="big"><span class="pic">${big.kind === 'pipe' ? pipePic(big.id) : face(dress(big.id, 'own'))}</span><span>${big.kind === 'pipe' ? `The ${PIPES[big.id].name} is open!` : `${RIDERS[big.id].name} wants to ride!`}<small>${big.kind === 'pipe' ? PIPES[big.id].what : POWER[big.id]}</small></span></div>` : '')
+    + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>${OUTFITS[g.id].name}</span><button data-put="${g.id}">Wear it</button></div>`).join('');
+  $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
+  $('trip').innerHTML = road(t, who, s.where, { from: stars, fresh: got.map(g => g.id) });
+  $('again').textContent = !on ? 'Try again' : on.kind === 'pipe' ? `Go to the ${PIPES[on.id].name}` : `Ride with ${RIDERS[on.id].name}`; $('stay').textContent = on ? `${short(s.where)} again` : 'Home';
+  state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('share').textContent = shareLabel; only('end', 'version'); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
+  requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('trip').querySelector('.line i'); if (i) i.style.width = `${filled(who, count(t, who))}%`; }));
+}
+function go(o) { if (o.kind === 'rider') { store.who = o.id; news.rider = news.rider.filter(id => id !== o.id); } else mine().where = o.id; save(store); }
+const early = () => performance.now() - endAt < 450; // not by the same tap that ended the run
+$('again').onclick = () => { if (early()) return; sound.unlock(); if (!on) return begin(); go(on); home(); };
+$('stay').onclick = () => { if (early()) return; sound.unlock(); if (!on) return home(); store.who = s.who; mine().where = s.where; begin(); };
+$('got').onclick = e => { const b = e.target.closest('[data-put]'); if (!b) return; mine(s.who).wear = b.dataset.put; save(store); news.outfit = news.outfit.filter(id => id !== `${b.dataset.put}.${s.who}`); for (const o of $('got').querySelectorAll('[data-put]')) o.textContent = o === b ? 'On!' : 'Wear it'; sound.play('arm'); };
+$('share').onclick = async () => { const r = await share(shot, text(s)); if (r) { $('share').textContent = r; setTimeout(() => { $('share').textContent = shareLabel; }, 2200); } };
+
+// ---- the journey on the first screen, and three small sheets: missions, riders, clothes ----
+const no = b => { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); sound.play('stand'); };
+function travel(e, after) { const b = e.target.closest('[data-pipe],[data-rider],[data-wear]'); if (!b) return; if (b.classList.contains('shut')) return no(b); const { pipe, rider, wear } = b.dataset; if (pipe) mine().where = pipe; if (rider) { store.who = rider; news.rider = news.rider.filter(id => id !== rider); } if (wear) mine().wear = wear; save(store); sound.unlock(); sound.play('arm'); after(); }
+$('road').onclick = e => travel(e, home); $('trip').onclick = e => travel(e, () => { if (!early()) home(); });
+let open = '';
+function sheet(kind) {
+  open = kind; const t = store.done, who = store.who, w = mine().where; $('title').textContent = kind === 'missions' ? PIPES[w].name : kind === 'riders' ? 'Riders' : `Clothes for ${RIDERS[who].name}`; $('sub').textContent = kind === 'missions' ? `${PIPES[w].what}${PIPES[w].pts > 1 ? `. Points x${PIPES[w].pts}` : ''}` : kind === 'clothes' ? `${count(t, who)} stars so far` : '';
+  $('body').innerHTML = kind === 'missions' ? missionList(t, who, w) + `<p class="goal">${goal(t, who)}</p>` : kind === 'riders' ? riderList(t, who, id => mine(id).wear, news.rider) : wearList(t, who, mine().wear, news.outfit.filter(id => id.endsWith('.' + who)).map(id => id.split('.')[0]));
+  $('reset').hidden = kind !== 'riders'; if ($('sheet').hidden) { $('sheet').hidden = false; $('sheet').scrollTop = 0; layer('sheet'); }
+}
+function closeSheet() { $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); home(); }
+$('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(); else closeSheet(); };
+$('body').onclick = e => travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
+$('riders').onclick = () => sheet('riders'); $('clothes').onclick = () => sheet('clothes'); $('mission').onclick = () => sheet('missions');
+let sure = -1e9; // when it was tapped the first time
+$('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
+const speaker = () => { sound.mute(!!store.muted); $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
+$('mute').onclick = () => { store.muted = !store.muted; save(store); sound.unlock(); speaker(); };
+
+const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+function hud() { put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
+function paint(u) {
+  const q = place(s), a = q.a - was.a, me = { x: was.x + (q.x - was.x) * u, y: was.y + (q.y - was.y) * u, a: was.a + a * u }, e = near * near * (3 - 2 * near), zoom = scale + (pose.scale - scale) * e;
+  const high = state === 'start' ? 0 : Math.max(0, ceil + 20 * scale - (cy + (me.y - 128) * zoom)); // when he flies high, we look up
+  drawScene(ctx, s, { x: 0, y: 0, scale: zoom, cx, cy: cy + (pose.cy - cy) * e + high, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (s.mode === 'run' ? u * DT * SPEED : 0), joy, ceil: ceil / zoom });
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
+  if (state === 'run') {
+    near = calm ? 0 : Math.max(0, near - dt / .5); acc += dt;
+    while (acc >= DT && state === 'run') { acc -= DT; was = place(s); step(s, input); input.press = input.release = false; input.swipes = []; if (s.mode === 'run') { depth += DT * SPEED; trail.add(s); if (!s.air && s.tick % 5 === 0 && Math.abs(s.v) > 300) { const g = place(s); fx.puff(g.x, g.y, 1, 60); } } for (const e of [...s.events]) react(e); if (s.tick % 20 === 0) teach(); if (s.tick === 200 && !s.call) showCall(); } hud();
+  }
+  fx.step(dt); paint(state === 'run' ? acc / DT : 1);
+}
+async function check() { const v = await newer(); if (v && (state === 'start' || state === 'end') && $('sheet').hidden) { $('update').textContent = `Update to v${v}`; $('update').hidden = false; } }
+$('update').onclick = () => { $('update').textContent = 'Updating'; update(); };
+
+$('version').textContent = `v${VERSION}`; $('tip').hidden = !holdTip; try { if (history.state) history.replaceState(null, ''); } catch { /* fine */ } speaker(); home(); fonts().then(resize);
+new ResizeObserver(resize).observe(stage); requestAnimationFrame(frame);
+if (new URLSearchParams(location.search).has('debug')) window.game = { get s() { return s; }, get state() { return state; }, input, store, pause, resume }; // for the scripts that test the game
