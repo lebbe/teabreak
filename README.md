@@ -7,7 +7,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 - **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
 - **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
 - The crowd asks for tricks. Doing them gives points.
-- Missions give stars. Stars open the next pipe, clothes, and the next rider. They never give points.
+- Pick a pipe. Missions there give stars, and stars open the next pipe, clothes, and the next rider. They never give points.
 
 Plain ES modules, no build step, no dependencies, client only.
 
@@ -20,7 +20,8 @@ npm test
 | --- | --- |
 | `js/sim.js` | The rules. No drawing, no clock, no chance |
 | `js/unlocks.js` | Missions, stars and the journey |
-| `js/scene.js`, `js/figure.js`, `js/art.js` | The world and the riders, drawn in code |
+| `js/scene.js` | The four pipes: light, weather and crowd |
+| `js/figure.js`, `js/art.js` | The riders, drawn in code |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
 

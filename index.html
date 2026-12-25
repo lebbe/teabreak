@@ -11,7 +11,7 @@
 <meta property="og:description" content="One thumb, one minute, one halfpipe, and a granny with a cup of tea.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://lebbe.github.io/teabreak/">
-<meta property="og:image" content="https://lebbe.github.io/teabreak/og.png">
+<meta property="og:image" content="https://lebbe.github.io/teabreak/og-2.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="manifest.json">
@@ -26,11 +26,20 @@
   <p id="hint" hidden></p>
   <section id="start">
     <h1>Tea Break 720</h1>
-    <nav id="road" class="road" aria-label="The journey"></nav>
-    <div id="here"><button id="mission"></button></div>
     <div id="figure"></div>
     <div id="how"><div><b>Hold</b><span>to go faster</span></div><div><b>Let go</b><span>to jump</span></div><div><b>Swipe</b><span>for tricks</span></div></div>
-    <p id="go">Touch and hold to start</p>
+    <p id="go">Touch to start</p>
+  </section>
+  <section id="pick" hidden>
+    <header><button id="me" aria-label="Riders"></button><button id="clothes2">Clothes<span class="dot" id="dotC" hidden></span></button></header>
+    <h2>Pick a pipe</h2>
+    <div id="pipes"></div>
+  </section>
+  <section id="brief" hidden>
+    <h2 id="where"></h2><p id="sofar" class="row"></p>
+    <div id="todo"></div>
+    <b id="count">4</b>
+    <p id="skip">Touch to drop in now</p>
   </section>
   <section id="end" hidden>
     <img id="photo" alt="">

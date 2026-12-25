@@ -5,7 +5,7 @@ import { create, step, bot, toEdge, fits, RIDERS, PIPES, TRICKS, EDGE } from '..
 import { build, mirror, mix, svg, POSES, OUTFITS, dress, BASE } from '../js/figure.js';
 import { poseOf, holdOf, place } from '../js/scene.js';
 import { missions, check, count, did, empty, tidy, opened, ahead, onward, next, riderOpen, pipeOpen, wearOpen, ORDER, WHERE, PIPE_AT, WEAR_AT, RIDER_AT, STARS } from '../js/unlocks.js';
-import { road, filled } from '../js/menu.js';
+import { road, filled, pipeList, leftToDo } from '../js/menu.js';
 import { VERSION } from '../js/version.js';
 const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 // Holds from the start, and does something when he is t seconds from the edge on jump number n
@@ -36,6 +36,7 @@ test('a held thumb spins on, and letting go stops at the next whole turn', () =>
 test('a clean sheet: only Billie, the first pipe and her own clothes', () => { const t = empty(); assert.deepEqual(ORDER.filter(w => riderOpen(t, w)), ['billie']); assert.deepEqual(WHERE.filter(w => pipeOpen(t, 'billie', w)), ['sunny']); assert.ok(!Object.keys(WEAR_AT).some(id => wearOpen(t, 'billie', id))); assert.equal(ahead(t, 'billie').id, 'ice'); assert.equal(next(t, 'billie', 'sunny'), 'Land a backflip'); });
 test('the journey goes on by itself', () => { const t = n => ({ stars: stars('billie', n) }), on = (n, where, before) => onward(t(n), 'billie', where, opened(t(n), 'billie', before)); assert.equal(on(2, 'sunny', 1), null); assert.deepEqual(on(3, 'sunny', 2), { kind: 'pipe', id: 'ice', fresh: true }); assert.equal(on(4, 'sunny', 4), null); assert.deepEqual(on(5, 'sunny', 4), { kind: 'pipe', id: 'ice' }); assert.deepEqual(on(15, 'storm', 14), { kind: 'rider', id: 'tank', fresh: true }); assert.deepEqual(on(20, 'night', 19), { kind: 'rider', id: 'tank' }); });
 test('the road shows how far he has come, and never runs backwards', () => { for (const who of ORDER) { let was = -1; for (let n = 0; n <= STARS; n++) { const f = filled(who, n); assert.ok(f >= was && f <= 100, `${who} ${n}`); was = f; assert.ok(!/undefined|NaN/.test(road({ stars: stars(who, n) }, who, 'sunny'))); } } assert.equal(filled('billie', 3), 25); assert.equal(filled('billie', 15), 100); });
+test('the pipes show stars or a lock, and only what is left to do', () => { const t = { stars: ['billie.sunny.0', 'billie.sunny.3'] }, h = pipeList(t, 'billie', {}, []); assert.equal(h.match(/class="pipe shut/g).length, 3); assert.ok(h.includes('1 more star<') && h.includes('5 more stars<')); assert.equal(h.match(/<s class="on"/g).length, 2); assert.equal(leftToDo(t, 'billie', 'sunny').match(/<li>/g).length, 3); assert.equal(leftToDo({ stars: stars('billie', 5) }, 'billie', 'sunny'), ''); });
 test('the trick that gave the game its name', () => { let tea = 0; const s = bot('gerd', { crowd: false, plan: [{ spin: 720, grabs: ['up'] }], each: s => { tea += s.events.filter(e => e.tea).length; } }); assert.ok(tea > 5 && s.seen['Tea Break 720'] > 5); });
 test('broken saves are repaired', () => assert.deepEqual(tidy({ owned: 'x', stars: ['no.1', 'billie.ice.9', 'billie.sunny', 7] }), empty()));
 test('the text in the game is English', () => { for (const f of ['index.html', ...readdirSync(new URL('../js', import.meta.url)).map(n => `js/${n}`)]) assert.ok(!/[æøå]/i.test(read(f)), f); });

@@ -1,41 +1,61 @@
 // Draws the world, for the game and for the picture. Only looks at the state, never changes it.
 // We stand at the bottom of the hill and look up along the pipe. The rider is at depth 0, and what he has passed gets smaller behind him.
-import { INK, P, shape, flat, line, oval, put, words } from './art.js';
+import { INK, shape, flat, line, oval, put, words } from './art.js';
 import { draw, idle, mix, mirror, POSES, PROPS, TALL } from './figure.js';
 import { ground, toEdge, reaches, FLAT, R, VERT, LIP, WALL, EDGE, FLIP_WINDOW, GRAB, DT } from './sim.js';
 export const STAND = 138, SPEED = 380, VP = 350; // the rider's height, how fast he rides down the hill, and the height where all lines meet
 const F = 520, NEAR = -260, FAR = 3400, k = z => F / (F + z), RAD = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = t => t * t * (3 - 2 * t);
 const at = (x, y, z) => [x * k(z), -(VP + (y - VP) * k(z))]; // world to flat. y is up in the world and down on the canvas
-const U = (() => { const o = []; for (let i = -9; i <= 9; i++) { const p = Math.sign(i) * (Math.abs(i) <= 1 ? Math.abs(i) * FLAT : FLAT + (Math.abs(i) - 1) / 7 * R * Math.PI / 2); o.push(Math.abs(i) === 9 ? { x: Math.sign(i) * WALL, y: LIP, a: Math.sign(i) * Math.PI / 2 } : ground(p)); } return o; })();
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, t) => { const p = rgb(a), q = rgb(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * t))})`; };
-// The afternoon goes in a minute: the sky is the clock
-const DAY = { sky: '#2a9fe0', low: '#c9efff', far: '#8fb9ea', mid: '#6d9adb', wallL: '#bfe0ff', wallR: '#8dbcf2', floor: '#f2faff', deck: '#ffffff', tree: '#2f7d6d' };
-const PINK = { ...DAY, sky: '#7d86ea', low: '#ffd0e2' };
-const DUSK = { sky: '#4b2a86', low: '#ff9a6e', far: '#c06a9c', mid: '#7f4a92', wallL: '#b9a6ea', wallR: '#8d78cf', floor: '#ffe3d6', deck: '#ffeee4', tree: '#38407a' };
-const LOOK = {
-  sunny: [DAY, PINK, DUSK],
-  ice: [{ ...DAY, sky: '#17a8c4', low: '#d6fbff', far: '#86c6e6', mid: '#58a6d4', wallL: '#8fe2fa', wallR: '#46b4e6', floor: '#d9fbff', tree: '#1f6f86' }, { ...PINK, sky: '#4f9be0', low: '#e2e6ff' }, { ...DUSK, sky: '#2c3f9a', low: '#b7a6ff', far: '#7a86d0', mid: '#4f62b4', wallL: '#8bb8ff', wallR: '#5f86e6', floor: '#dfe9ff' }],
-  night: [0, 1, 2].map(() => ({ sky: '#0b0f33', low: '#333a86', far: '#252c6e', mid: '#1b2158', wallL: '#2e3784', wallR: '#222a6b', floor: '#4a55ab', deck: '#8f9be6', tree: '#12305a' })),
-  storm: [{ ...DAY, sky: '#7286b2', low: '#dfe6f4', far: '#a9b8d6', mid: '#8a9cc2', wallL: '#c2d0ea', wallR: '#9db0d6', floor: '#f1f5fd', tree: '#3d6a74' }, { sky: '#66759f', low: '#cdd5ea' }, { ...DUSK, sky: '#39406f', low: '#a9aed0', far: '#7680aa', mid: '#5a648f', wallL: '#9aa6cf', wallR: '#7884b2', floor: '#dde2f2', deck: '#eef1fa', tree: '#2c4560' }]
-};
+const steps = (from, to, n) => Array.from({ length: n + 1 }, (_, i) => from + (to - from) * i / n);
+const U = steps(-EDGE, EDGE, 34).map(p => ({ p, ...ground(p) }));
+const rgb = h => { const m = h[0] === '#' ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) : h.match(/[\d.]+/g).slice(0, 3).map(Number); return m; };
+const mixed = new Map(), blend = (a, b, t) => { const q = Math.round(clamp(t) * 48), key = a + b + q; let v = mixed.get(key); if (!v) { if (mixed.size > 6000) mixed.clear(); const x = rgb(a), y = rgb(b); mixed.set(key, v = `rgb(${x.map((n, i) => Math.round(n + (y[i] - n) * q / 48))})`); } return v; };
 const hash = i => { let h = Math.imul(i ^ 0x5bd1e995, 0x27d4eb2d); h ^= h >>> 15; return (Math.imul(h, 0x85ebca6b) >>> 0) / 4294967296; };
 
-const COATS = ['#ff5a4d', '#ffcf2e', '#1fc7b6', '#8d5bff', '#ff7fb8', '#3a7be0'];
-const THINGS = {
-  tree(c, i, C) { oval(c, 6, 0, 46, 9, 'rgba(28,18,53,.18)', 0); shape(c, 'M-8 -30H8V2H-8Z', '#7a4a34', 5); for (const [y, w] of [[-22, 48], [-66, 38], [-108, 27]]) { shape(c, `M0 ${y - 74}L${w} ${y}Q0 ${y + 14} ${-w} ${y}Z`, C.tree, 6); flat(c, `M0 ${y - 74}L${w * .45} ${y - 40}L${w * .16} ${y - 48}L0 ${y - 36}L${-w * .18} ${y - 47}L${-w * .45} ${y - 40}Z`, '#ffffff'); } },
-  fan(c, i, C, time, joy) { const up = joy > 0 ? Math.abs(Math.sin(time * 11 + i)) * 12 * joy : Math.sin(time * 2 + i) * 1.2, coat = COATS[Math.floor(hash(i) * 6)], cap = COATS[Math.floor(hash(i + 50) * 6)]; oval(c, 3, 0, 20, 5, 'rgba(28,18,53,.2)', 0); c.translate(0, -Math.max(0, up));
-    shape(c, 'M-10 -26H10V0H2V-14H-2V0H-10Z', '#3b2a78', 4.5); const h = joy > 0 ? -76 : -34; line(c, `M-13 -48L-24 ${h}M13 -48L24 ${h}`, INK, 13); line(c, `M-13 -48L-24 ${h}M13 -48L24 ${h}`, coat, 7); shape(c, 'M-14 -54Q0 -62 14 -54L15 -20H-15Z', coat, 4.5); oval(c, 0, -70, 12, 13, hash(i + 9) < .5 ? '#ffc793' : '#b9774a', 4.5); shape(c, 'M-13 -72Q-13 -88 0 -88Q13 -88 13 -72Q0 -77 -13 -72Z', cap, 4.5); if (joy > 0) oval(c, 0, -64, 4, 4.5, '#6b0f2f', 0); else line(c, 'M-4 -65q4 3 8 0', INK, 2.2); },
-  flag(c, i, C, time) { line(c, 'M0 0V-120', INK, 9); line(c, 'M0 -2V-118', '#ffffff', 3.5); const w = Math.sin(time * (C.wind ? 14 : 5) + i) * 5; if (C.wind < 0) c.scale(-1, 1); shape(c, `M3 -118Q24 ${-124 + w} 50 ${-112 + w}V${-78 + w}Q24 ${-90 + w} 3 -84Z`, COATS[i % 6 < 0 ? 0 : i % 6], 5); }
+// ---- the four pipes. Each has its own light, and the minute moves from the first to the last column ----
+const LOOK = {
+  sunny: { // low sun from the right: the left wall glows, the right one lies in blue shade
+    sky: ['#1874dd', '#5a6fe0', '#3a2488'], low: ['#ffe7b0', '#ffc09a', '#ff7d5e'], far: ['#8fb0ea', '#a08ad6', '#a4548f'], lit: ['#dbe8ff', '#ffd3c4', '#ff9d85'], mid: ['#5f8ed8', '#7a69c4', '#6a3b8c'],
+    floor: ['#fffaf0', '#fff0e2', '#ffd9c4'], wallL: ['#ffe6b8', '#ffd0a4', '#ffa07f'], wallR: ['#7aa2f0', '#8480e2', '#6b52b8'], deck: ['#ffffff', '#fff2ea', '#ffdccd'], tree: ['#1f7566', '#2c5f72', '#3a3a70'], amb: '#4a63b8', dark: 0, edge: '#ff4060', trail: '70,90,200', snow: .32, sun: true },
+  ice: { // polar twilight, northern lights, and lamps under the ice
+    sky: ['#08264f', '#101c58', '#1a0f4a'], low: ['#2fc6c9', '#3f9fd4', '#7a5fd8'], far: ['#1f5f8f', '#28508f', '#35408c'], lit: ['#6fd9e6', '#79b4ee', '#a596f0'], mid: ['#164672', '#1c3a72', '#262d6c'],
+    floor: ['#c8f8ff', '#b4e6ff', '#b9d2ff'], wallL: ['#4cc4ea', '#46a2e4', '#5b86e0'], wallR: ['#2583c8', '#2a68bc', '#3c50b0'], deck: ['#c9ecfb', '#b7d5f6', '#b5c0f2'], tree: ['#0f4a66', '#133c66', '#1a2f66'], amb: '#123a6e', dark: .35, edge: '#ffffff', trail: '255,255,255', snow: .5, aurora: true, lamps: ['#27f0ff', '#8f6bff', '#2effc0'], under: true },
+  storm: { // heavy weather: warm floodlights cut cones into the flying snow
+    sky: ['#222b4c', '#1e2544', '#171a37'], low: ['#8292bd', '#6e7ca9', '#5a6394'], far: ['#6d7daa', '#5d6b99', '#4c5785'], lit: ['#a9b6d6', '#94a1c6', '#7c88b0'], mid: ['#4c5a88', '#414d7a', '#353f69'],
+    floor: ['#a3b2da', '#92a0cc', '#7f8cbc'], wallL: ['#6b7bb0', '#5d6ca2', '#4f5c92'], wallR: ['#4f5f98', '#445389', '#39477b'], deck: ['#d3dcf2', '#c0cae8', '#aab4da'], tree: ['#2b4a5e', '#263f55', '#20334a'], amb: '#2c3763', dark: .5, edge: '#ff4f6d', trail: '60,70,130', snow: 1, lamps: ['#ffd98a', '#fff1cf'], posts: true },
+  night: { // a show: spotlights in colours that sweep over dark snow
+    sky: ['#05071f', '#07092a', '#0b0a33'], low: ['#2b2878', '#35267f', '#472a86'], far: ['#191c55', '#1c1a56', '#231a59'], lit: ['#3f45a0', '#4b41a0', '#5a409e'], mid: ['#11133f', '#131240', '#181242'],
+    floor: ['#3c4098', '#3d3c94', '#413a92'], wallL: ['#282c78', '#2a2a74', '#2e2872'], wallR: ['#1d2060', '#1f1e5e', '#231d5e'], deck: ['#4a50a8', '#4c4ba4', '#5049a2'], tree: ['#0f1f4c', '#101c4a', '#131a4a'], amb: '#141547', dark: .78, edge: '#ffe98a', trail: '170,205,255', snow: .6, stars: true, lamps: ['#ff3fb4', '#2fd4ff', '#ffd35c', '#8d6bff'], posts: true }
 };
+const tone = (w, t) => { const L = LOOK[w], C = {}; for (const id in L) C[id] = Array.isArray(L[id]) && L[id].length === 3 && id !== 'lamps' ? t < .5 ? blend(L[id][0], L[id][1], t * 2) : blend(L[id][1], L[id][2], t * 2 - 1) : L[id]; return C; };
+
+// Soft round light, made once for each colour and stretched to what is needed
+const glows = new Map();
+function glow(c, x, y, rx, ry, col, a = 1) { let g = glows.get(col); if (!g) { g = document.createElement('canvas'); g.width = g.height = 96; const q = g.getContext('2d'), [r, v, b] = rgb(col), f = q.createRadialGradient(48, 48, 0, 48, 48, 48); for (const [t, o] of [[0, 1], [.25, .62], [.5, .26], [.75, .07], [1, 0]]) f.addColorStop(t, `rgba(${r},${v},${b},${o})`); q.fillStyle = f; q.fillRect(0, 0, 96, 96); glows.set(col, g); } c.globalAlpha = a; c.drawImage(g, x - rx, y - ry, rx * 2, ry * 2); c.globalAlpha = 1; }
+const curtains = new Map(), curtain = col => { let g = curtains.get(col); if (!g) { g = document.createElement('canvas'); g.width = 2; g.height = 128; const q = g.getContext('2d'), [r, v, b] = rgb(col), f = q.createLinearGradient(0, 0, 0, 128); f.addColorStop(0, `rgba(${r},${v},${b},0)`); f.addColorStop(.72, `rgba(${r},${v},${b},.75)`); f.addColorStop(.86, `rgba(${r},${v},${b},.5)`); f.addColorStop(1, `rgba(${r},${v},${b},0)`); q.fillStyle = f; q.fillRect(0, 0, 2, 128); curtains.set(col, g); } return g; };
+// Light (or shade) that lies on the snow and follows the curve of the pipe. p: along the U, z: up the hill
+function pool(c, p, z, rp, rz, col, a, n = 4) { c.fillStyle = col; c.globalAlpha = a / n; for (let j = n; j > 0; j--) { const f = j / n; c.beginPath(); for (let i = 0; i < 26; i++) { const w = i / 26 * Math.PI * 2, q = ground(clamp(p + Math.cos(w) * rp * f, -EDGE, EDGE)), [X, Y] = at(q.x, q.y, Math.max(NEAR, z + Math.sin(w) * rz * f)); i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.closePath(); c.fill(); } c.globalAlpha = 1; }
+const beam = (c, x, y, X, Y, w, col, a) => { const [r, g, b] = rgb(col), f = c.createLinearGradient(x, y, X, Y), d = Math.hypot(X - x, Y - y) || 1, nx = -(Y - y) / d, ny = (X - x) / d; f.addColorStop(0, `rgba(${r},${g},${b},${a})`); f.addColorStop(1, `rgba(${r},${g},${b},0)`); c.fillStyle = f; c.beginPath(); c.moveTo(x - nx * 4, y - ny * 4); c.lineTo(X - nx * w, Y - ny * w); c.lineTo(X + nx * w, Y + ny * w); c.lineTo(x + nx * 4, y + ny * 4); c.fill(); };
+
+const COATS = ['#ff5a4d', '#ffcf2e', '#1fc7b6', '#8d5bff', '#ff7fb8', '#3a7be0'];
+const THINGS = { // dim(colour): how the colour looks in the light that falls there
+  tree(c, i, C, time, joy, dim) { const w0 = C.wind ? Math.sin(time * 5 + i) * 2 + C.wind * 3 : 0, snow = dim('#ffffff'), leaf = dim(C.tree), deep = dim(blend(C.tree, '#0b1238', .35)); oval(c, 6, 0, 46, 9, 'rgba(20,14,60,.22)', 0); c.rotate(w0 * RAD); shape(c, 'M-8 -30H8V2H-8Z', dim('#7a4a34'), 5); for (const [y, w] of [[-22, 48], [-66, 38], [-108, 27]]) { shape(c, `M0 ${y - 74}L${w} ${y}Q0 ${y + 14} ${-w} ${y}Z`, leaf, 6); flat(c, `M0 ${y - 74}L${-w} ${y}Q${-w * .5} ${y + 8} ${-w * .1} ${y + 7}Z`, deep); flat(c, `M0 ${y - 74}L${w * .45} ${y - 40}L${w * .16} ${y - 48}L0 ${y - 36}L${-w * .18} ${y - 47}L${-w * .45} ${y - 40}Z`, snow); } },
+  fan(c, i, C, time, joy, dim) { const up = joy > 0 ? Math.abs(Math.sin(time * 11 + i)) * 12 * Math.min(1, joy) : Math.sin(time * 2 + i) * 1.2, coat = dim(COATS[Math.floor(hash(i) * 6)]), cap = dim(COATS[Math.floor(hash(i + 50) * 6)]); oval(c, 3, 0, 20, 5, 'rgba(20,14,60,.24)', 0); c.translate(0, -Math.max(0, up));
+    shape(c, 'M-10 -26H10V0H2V-14H-2V0H-10Z', dim('#3b2a78'), 4.5); const h = joy > 0 ? -76 : -34; line(c, `M-13 -48L-24 ${h}M13 -48L24 ${h}`, INK, 13); line(c, `M-13 -48L-24 ${h}M13 -48L24 ${h}`, coat, 7); shape(c, 'M-14 -54Q0 -62 14 -54L15 -20H-15Z', coat, 4.5); oval(c, 0, -70, 12, 13, dim(hash(i + 9) < .5 ? '#ffc793' : '#b9774a'), 4.5); shape(c, 'M-13 -72Q-13 -88 0 -88Q13 -88 13 -72Q0 -77 -13 -72Z', cap, 4.5); if (joy > 0) oval(c, 0, -64, 4, 4.5, '#6b0f2f', 0); else line(c, 'M-4 -65q4 3 8 0', INK, 2.2); },
+  flag(c, i, C, time, joy, dim) { line(c, 'M0 0V-120', INK, 9); line(c, 'M0 -2V-118', dim('#ffffff'), 3.5); const w = Math.sin(time * (C.wind ? 14 : 5) + i) * 5; if (C.wind < 0) c.scale(-1, 1); shape(c, `M3 -118Q24 ${-124 + w} 50 ${-112 + w}V${-78 + w}Q24 ${-90 + w} 3 -84Z`, dim(COATS[Math.abs(i) % 6]), 5); }
+};
+const ridge = (c, peaks, base, shade, lit, cap) => { for (const [x, h, w] of peaks) { flat(c, `M${x - w} ${-base}L${x} ${-base - h}L${x + w} ${-base}Z`, shade); flat(c, cap ? `M${x} ${-base - h}L${x + w} ${-base}H${x + w * .12}L${x - w * .1} ${-base - h * .5}L${x + w * .06} ${-base - h * .72}Z` : `M${x} ${-base - h}L${x + w} ${-base}H${x + w * .1}Z`, lit); if (cap) flat(c, `M${x} ${-base - h}L${x + w * .3} ${-base - h * .7}L${x + w * .13} ${-base - h * .76}L${x + w * .02} ${-base - h * .62}L${x - w * .12} ${-base - h * .74}L${x - w * .28} ${-base - h * .72}Z`, cap); } };
+const FAR_PEAKS = [[-560, 250, 260], [-300, 330, 250], [-70, 250, 210], [180, 290, 230], [400, 390, 270], [640, 260, 240]], NEAR_PEAKS = [[-480, 120, 300], [-190, 150, 260], [120, 105, 250], [350, 140, 280], [620, 110, 260]];
 
 // Where the rider is on the canvas (y down), and how he is turned
 export function place(s) {
+  if (s.mode === 'ready') return { x: -(WALL + 6), y: -LIP, a: 0 }; // on the edge, waiting for the countdown
   if (!s.air) { const g = ground(s.p); return { x: g.x, y: -g.y, a: -g.a / RAD }; }
   const a = s.air, t = clamp(a.t / a.T), up = Math.sin(Math.PI * t); return { x: a.side * (WALL - 34 * Math.min(1, up * 1.6)), y: -(LIP + Math.max(0, a.h)), a: -a.side * 90 * (1 - .62 * up) };
 }
 const both = (q, face) => mix(mirror(q), q, (soft((face + 1) / 2)));
 export function poseOf(s, time) { // one place decides how the rider looks, whatever the state
-  if (s.mode === 'idle') return idle(time);
+  if (s.mode === 'idle') return idle(time); if (s.mode === 'ready') return mix(idle(time), POSES.ride, .45);
   if (s.mode === 'fall' || s.mode === 'over' && s.by) { const t = clamp(s.rest / .8), q = both(mix(POSES.tuck, POSES.crash, clamp(s.rest / .35)), s.tumble); q.rot = s.tumble * 360 * soft(t) * (s.by === 'slow' ? 0 : 1); return q; }
   if (s.mode === 'glide' || s.mode === 'over') return mix(both(POSES.ride, s.face), POSES.cheer, clamp(s.rest / .5));
   const low = mix(POSES.ride, POSES.crouch, s.bend); if (!s.air) return both(mix(low, POSES.pop, s.rise), s.face);
@@ -50,50 +70,81 @@ export function holdOf(s) { const id = s.air?.grab?.id, h = id && PROPS[id]; if 
 // The line in the snow behind him
 export class Trail { constructor() { this.dots = []; } add(s) { const g = ground(s.p); this.dots.push(s.air ? null : { x: g.x, y: g.y, t: s.tick }); if (this.dots.length > 420) this.dots.shift(); } }
 
-/* v: { x, y, scale, cx, cy, w, h }: the point x,y (y down, 0 is the floor) ends up at cx,cy on the canvas */
-export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, depth = 0, joy = 0, ceil = 0, grow = 1 } = {}) {
-  const t = clamp(s.mode === 'idle' ? .12 : s.tick / 3600), where = s.where || 'sunny', [A, B, Z] = LOOK[where], night = where === 'night', C = Object.fromEntries(Object.keys(DAY).map(id => [id, id === 'sky' || id === 'low' ? t < .5 ? blend(A[id], B[id], t * 2) : blend(B[id], Z[id], t * 2 - 1) : blend(A[id], Z[id], soft(t))])); C.wind = s.wind || 0;
+/* v: { x, y, scale, cx, cy, w, h }: the point x,y (y down, 0 is the floor) ends up at cx,cy on the canvas
+   lite: for phones that can't keep up. still: nothing that blinks or sweeps. noOne: only the place */
+export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, depth = 0, joy = 0, ceil = 0, grow = 1, lite = false, still = false, noOne = false } = {}) {
+  const where = s.where || 'sunny', t = clamp(s.mode === 'idle' || s.mode === 'ready' ? .06 : s.tick / 3600), C = tone(where, t), wind = C.wind = s.wind || 0, sweep = still ? 0 : time;
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(v.cx, v.cy); c.scale(v.scale, v.scale); c.translate(-v.x, -v.y); c.lineJoin = c.lineCap = 'round';
-  const left = v.x - v.cx / v.scale - 5, right = left + v.w / v.scale + 10, top = v.y - v.cy / v.scale - 5, bottom = top + v.h / v.scale + 10, W = right - left;
-  let g = c.createLinearGradient(0, Math.min(top, -VP - 700), 0, -VP); g.addColorStop(0, C.sky); g.addColorStop(1, C.low); c.fillStyle = g; c.fillRect(left, top, W, bottom - top);
-  if (night) for (let i = 0; i < 46; i++) oval(c, (hash(i) - .5) * 900, -VP - 40 - hash(i + 300) * 900, 1.4 + hash(i + 80) * 2, 1.4 + hash(i + 80) * 2, '#dfe5ff', 0);
-  if (where !== 'storm') { const X = 120, Y = -VP - 360 + (night ? -160 + 120 * t : 330 * t); oval(c, X, Y, 44, 44, night ? '#fff3cf' : t > .5 ? '#ffe2a0' : '#fff6c8', 0); if (night) { oval(c, X - 14, Y - 10, 9, 9, '#ead9ac', 0); oval(c, X + 14, Y + 12, 6, 6, '#ead9ac', 0); oval(c, X + 10, Y - 20, 5, 5, '#ead9ac', 0); } }
-  for (const [i, x, y, w] of [[0, -150, 470, 60], [1, 200, 250, 44], [2, -40, 330, 36], [3, 60, 620, 52]]) { const X = ((x + time * (4 + i) * (C.wind ? 9 * C.wind : 1) + 84000) % 840) - 420; c.fillStyle = night ? '#8f9be638' : '#ffffffb0'; c.beginPath(); c.ellipse(X, -VP - y, w, w * .3, 0, 0, 7); c.ellipse(X + w * .3, -VP - y - w * .25, w * .5, w * .32, 0, 0, 7); c.fill(); }
-  flat(c, 'M-900 -330V-470L-640 -560L-470 -450L-300 -640L-190 -520L-90 -600L40 -430L170 -590L250 -520L370 -680L560 -480L700 -570L900 -440V-330Z', C.far); flat(c, 'M-300 -640L-250 -585L-285 -570L-315 -590L-345 -572ZM-90 -600L-52 -550L-85 -558L-116 -542ZM170 -590L206 -558L176 -552L146 -564ZM370 -680L424 -618L380 -604L350 -622L322 -606Z', night ? '#6f7bc9' : '#ffffff');
-  flat(c, 'M-900 -330V-400L-620 -440L-420 -390L-210 -450L-20 -372L160 -440L330 -396L520 -450L900 -390V-330Z', C.mid);
-  // decks and the U: straight lines towards the point where everything meets
+  const left = v.x - v.cx / v.scale - 5, right = left + v.w / v.scale + 10, top = v.y - v.cy / v.scale - 5, bottom = top + v.h / v.scale + 10, W = right - left, H = bottom - top;
+  const light = () => { c.globalCompositeOperation = 'lighter'; }, plain = () => { c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; };
+
+  // the sky
+  let g = c.createLinearGradient(0, Math.min(top, -VP - 760), 0, -VP); g.addColorStop(0, C.sky); g.addColorStop(.55, blend(C.sky, C.low, .32)); g.addColorStop(1, C.low); c.fillStyle = g; c.fillRect(left, top, W, H);
+  if (C.stars || C.aurora) { c.fillStyle = '#eaf0ff'; for (let i = 0; i < 70; i++) { const r = 1 + hash(i + 80) * 1.8; c.globalAlpha = .35 + .6 * Math.abs(Math.sin(sweep * (.6 + hash(i)) + i)); c.fillRect((hash(i) - .5) * 1000, -VP - 60 - hash(i + 300) * 950, r * 1.6, r * 1.6); } c.globalAlpha = 1; }
+  if (C.aurora) { light(); for (const [n, col, y, h] of [[0, '#28ffbe', 300, 300], [1, '#3caaff', 430, 330], [2, '#be5aff', 590, 300]]) for (let i = 0; i < 64; i++) { const x = -512 + i * 16, w = Math.sin(i * .13 + sweep * .45 + n * 2) * 58 + Math.sin(i * .37 - sweep * .6 + n) * 16, a = .17 + .08 * Math.sin(i * .21 - sweep * .8 + n * 3) + .05 * Math.sin(i * 1.3 + n); c.globalAlpha = clamp(a); c.drawImage(curtain(col), x, -VP - y - h + w, 32, h); } plain(); }
+  const sx = 175, sy = -VP - 330 + 290 * t; // the sun sinks while the minute runs out
+  if (C.sun) { light(); glow(c, sx, sy, 360, 360, t > .5 ? '#ff9a5c' : '#ffd890', .6); const n = 11; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + sweep * .035, w = .07 + .05 * Math.sin(i * 2.4), R0 = 900; g = c.createRadialGradient(sx, sy, 40, sx, sy, 760); g.addColorStop(0, 'rgba(255,240,200,.16)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(a - w) * R0, sy + Math.sin(a - w) * R0); c.lineTo(sx + Math.cos(a + w) * R0, sy + Math.sin(a + w) * R0); c.fill(); } plain(); oval(c, sx, sy, 46, 46, t > .6 ? '#ffe0a8' : '#fffbe6', 0); }
+  if (C.stars) { glow(c, 150, -VP - 520 + 90 * t, 170, 170, '#8fa2ff', .5); oval(c, 150, -VP - 520 + 90 * t, 42, 42, '#fff3cf', 0); oval(c, 136, -VP - 530 + 90 * t, 9, 9, '#ead9ac', 0); oval(c, 164, -VP - 508 + 90 * t, 6, 6, '#ead9ac', 0); }
+  if (where === 'sunny' || where === 'storm') { const heavy = where === 'storm'; for (let i = 0; i < (heavy ? 9 : 4); i++) { const x = ((hash(i + 11) * 1200 + time * (heavy ? 46 * (wind || 1) : 5 + i)) % 1200 + 1200) % 1200 - 600, y = -VP - 180 - hash(i + 31) * 620, w = (heavy ? 190 : 80) + hash(i + 5) * 90; glow(c, x, y, w, w * .34, heavy ? '#161c38' : '#ffffff', heavy ? .75 : .8); glow(c, x + w * .3, y - w * .1, w * .6, w * .26, heavy ? '#5a678f' : '#ffffff', heavy ? .5 : .7); } }
+  ridge(c, FAR_PEAKS, VP - 24, C.far, C.lit, C.dark > .6 ? blend(C.lit, '#ffffff', .25) : '#ffffff'); ridge(c, NEAR_PEAKS, VP - 24, C.mid, blend(C.mid, C.lit, .22)); glow(c, 0, -VP, 620, 130, C.low, .8);
+
+  // the snow. Straight strips from here to the point where everything meets
   const quad = (a, b, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(...at(...a, NEAR)); c.lineTo(...at(...b, NEAR)); c.lineTo(...at(...b, FAR)); c.lineTo(...at(...a, FAR)); c.closePath(); c.fill(); };
-  for (const d of [-1, 1]) quad([d * WALL, LIP], [d * 5000, LIP], C.deck);
-  for (let i = 0; i < U.length - 1; i++) { const a = U[i], b = U[i + 1], steep = (Math.abs(a.a) + Math.abs(b.a)) / Math.PI, dark = i < 9 ? C.wallL : C.wallR; quad([a.x, a.y], [b.x + .6, b.y], blend('#' + hex(C.floor), '#' + hex(dark), clamp(steep ** .8))); }
-  // the snow that glides away behind him
-  const cross = (z, w, col) => { c.strokeStyle = col; c.lineWidth = w * k(z); c.beginPath(); U.forEach((q, i) => i ? c.lineTo(...at(q.x, q.y, z)) : c.moveTo(...at(q.x, q.y, z))); c.stroke(); };
-  for (let i = 0; i < 24; i++) { const z = NEAR + (((i * 150 + depth) % 3600) + 3600) % 3600; if (z < FAR) cross(z, 5, `rgba(60,70,170,${.13 * clamp(1.2 - z / 2600)})`); }
-  if (trail) { c.lineJoin = 'round'; let last = null; for (const d of trail.dots) { if (d) { const z = (s.tick - d.t) * DT * SPEED, q = at(d.x, d.y, z); if (last && z < FAR) { c.strokeStyle = `rgba(70,80,180,${.34 * clamp(1.1 - z / 1700)})`; c.lineWidth = 11 * k(z); c.beginPath(); c.moveTo(...last); c.lineTo(...q); c.stroke(); } last = q; } else last = null; } }
-  for (const d of [-1, 1]) { const a = at(d * WALL, LIP, NEAR), b = at(d * WALL, LIP, FAR); c.lineWidth = 1; c.fillStyle = night ? '#ffe98a' : where === 'ice' ? '#1f5fd0' : '#ff4f6d'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0], b[1] + .8); c.lineTo(a[0], a[1] + 15); c.closePath(); c.fill(); }
-  if (where === 'ice') for (const [x1, w] of [[-52, 16], [-22, 6], [40, 10]]) { c.fillStyle = '#ffffff90'; c.beginPath(); c.moveTo(...at(x1, 0, NEAR)); c.lineTo(...at(x1 + w, 0, NEAR)); c.lineTo(...at(x1 + w, 0, FAR)); c.lineTo(...at(x1, 0, FAR)); c.fill(); }
-  if (night) for (let i = 0; i < 16; i++) { const z = NEAR + (((i * 230 + depth) % 3680) + 3680) % 3680; if (z < FAR) for (const d of [-1, 1]) { const [X, Y] = at(d * WALL, LIP, z), m = k(z); c.globalAlpha = .07; for (const r of [74, 54, 36, 20]) oval(c, X - d * r * .3 * m, Y + r * .4 * m, r * m, r * .9 * m, '#ffe98a', 0); c.globalAlpha = 1; oval(c, X, Y - 4 * m, 8 * m, 8 * m, '#fff6c8', 4 * m); } }
-  // people, trees and flags along the edges, the farthest first
-  const GAP = 95, first = Math.floor((NEAR + 90 - depth) / GAP); const row = []; for (let i = first; i < first + 34; i++) { const z = i * GAP + depth; if (z > NEAR + 60 && z < FAR) row.push([z, i]); }
-  const things = f => { for (const [z, i] of row.reverse()) { if (!f(z)) continue; for (const d of [-1, 1]) { const n = i * 2 + (d > 0 ? 1 : 0), h = hash(n), kind = h < .4 ? 'tree' : h < (C.wind ? .74 : .9) ? 'fan' : 'flag', x = d * (WALL + (kind === 'tree' ? 120 + hash(n + 7) * 170 : 44 + hash(n + 7) * 60)), [X, Y] = at(x, LIP, z), m = k(z); if (X * d - 60 * m > Math.max(Math.abs(left), Math.abs(right))) continue; c.globalAlpha = clamp((FAR - z) / 700); put(c, X, Y, m, 0, () => THINGS[kind](c, n, C, time, joy)); if (kind === 'fan' && hash(n + 3) < .7) { const [X2, Y2] = at(x + d * 46, LIP, z); put(c, X2, Y2, m, 0, () => THINGS.fan(c, n + 1000, C, time, joy)); } } } c.globalAlpha = 1; row.reverse(); };
-  things(z => z >= 0);
+  for (const d of [-1, 1]) { quad([d * WALL, LIP], [d * 5000, LIP], C.deck); quad([d * WALL, LIP], [d * (WALL + 34), LIP], blend(C.deck, C.amb, .16)); }
+  for (let i = 0; i < U.length - 1; i++) { const a = U[i], b = U[i + 1], steep = (Math.abs(a.a) + Math.abs(b.a)) / Math.PI; quad([a.x, a.y], [b.x + .7, b.y], blend(C.floor, a.p + b.p < 0 ? C.wallL : C.wallR, clamp(steep ** .75))); }
+  c.strokeStyle = blend(C.floor, C.amb, .5); c.lineWidth = 1.6; c.globalAlpha = .17; c.beginPath(); for (const p of steps(-EDGE * .82, EDGE * .82, lite ? 14 : 30)) { const q = ground(p); c.moveTo(...at(q.x, q.y, NEAR)); c.lineTo(...at(q.x, q.y, 1700)); } c.stroke(); c.globalAlpha = 1; // the tracks of the groomer
+  for (let i = 0; i < 16; i++) { const z = NEAR + (((i * 230 + depth) % 3680) + 3680) % 3680; if (z > 2600) continue; c.strokeStyle = `rgba(50,60,160,${.1 * clamp(1.2 - z / 2200)})`; c.lineWidth = 5 * k(z); c.beginPath(); U.forEach((q, j) => j ? c.lineTo(...at(q.x, q.y, z)) : c.moveTo(...at(q.x, q.y, z))); c.stroke(); }
+
+  // light and shade on the snow
+  const GAPL = 360, lamps = []; if (C.lamps) for (let i = Math.floor((-200 - depth) / GAPL), n = 0; n < 9; i++, n++) { const z = i * GAPL + depth, side = i % 2 ? 1 : -1, col = C.lamps[((i % C.lamps.length) + C.lamps.length) % C.lamps.length]; lamps.push({ i, z, side, col, p: -side * 120 + Math.sin(sweep * (C.under ? .5 : .95) + i * 1.9) * (C.posts ? 170 : 210) }); }
+  const lit = z => C.dark ? clamp(1 - C.dark + lamps.reduce((m, l) => Math.max(m, Math.exp(-(((l.z - z) / 150) ** 2))), 0) * C.dark) : 1;
+  if (C.sun) for (let i = Math.floor((-200 - depth) / 430), n = 0; n < 7; i++, n++) { const z = i * 430 + depth; pool(c, 190 + hash(i) * 150, z, 210, 52, '#3b46c4', .22 + .1 * t, lite ? 3 : 8); pool(c, -200 - hash(i + 9) * 60, z + 210, 170, 130, '#fff3cf', .34, lite ? 3 : 8); }
+  light(); for (const l of lamps) if (l.z > NEAR && l.z < FAR) { pool(c, l.p, l.z, C.under ? 130 : 165, C.under ? 95 : 130, l.col, C.under ? .42 : where === 'night' ? .85 : .3, lite ? 5 : l.z < 700 ? 18 : 6); } plain();
+  if (where === 'ice') { c.strokeStyle = '#ffffff'; for (let i = Math.floor((-200 - depth) / 170), n = 0; n < 12; i++, n++) { const z = i * 170 + depth; if (z < NEAR) continue; c.globalAlpha = .5 * clamp(1.1 - z / 1800); c.lineWidth = 2.6 * k(z); c.beginPath(); let p = (hash(i) - .5) * 520, q = z; for (let j = 0; j < 5; j++) { const o = ground(clamp(p, -EDGE, EDGE)); j ? c.lineTo(...at(o.x, o.y, q)) : c.moveTo(...at(o.x, o.y, q)); p += (hash(i * 7 + j) - .5) * 110; q += 26 + hash(i + j) * 30; } c.stroke(); } c.globalAlpha = 1; light(); const z = ((sweep * 900) % 5200) - 300; if (!still && z < 2600) pool(c, 0, z, EDGE, 70, '#ffffff', .4, 3); plain(); }
+  if (trail) { c.lineCap = 'butt'; let last = null; const w = where === 'night' || where === 'ice'; for (const d of trail.dots) { if (d) { const z = (s.tick - d.t) * DT * SPEED, q = at(d.x, d.y, z); if (last && z < FAR) { c.strokeStyle = `rgba(${C.trail},${(w ? .6 : .36) * clamp(1.1 - z / 2400)})`; c.lineWidth = 11 * k(z); c.beginPath(); c.moveTo(...last); c.lineTo(...q); c.stroke(); } last = q; } else last = null; } c.lineCap = 'round'; }
+  for (const d of [-1, 1]) { const a = at(d * WALL, LIP, NEAR), b = at(d * WALL, LIP, FAR); c.fillStyle = C.edge; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0], b[1] + .8); c.lineTo(a[0], a[1] + 15); c.closePath(); c.fill(); }
+  if (C.dark > .3) { light(); for (let i = 0; i < 18; i++) { const z = NEAR + (((i * 180 + depth) % 3240) + 3240) % 3240; if (z > 2600) continue; for (const d of [-1, 1]) { const [X, Y] = at(d * WALL, LIP, z), m = k(z), hot = .55 + .45 * Math.sin(sweep * 6 - i * .9); glow(c, X, Y, 46 * m, 46 * m, C.under ? '#5cf4ff' : C.edge, .35 + .5 * hot); } } plain(); }
+
+  // people, trees, flags and floodlights along the edges, the farthest first
+  const GAP = 95, first = Math.floor((NEAR + 90 - depth) / GAP), row = []; for (let i = first; i < first + (lite ? 22 : 34); i++) { const z = i * GAP + depth; if (z > NEAR + 60 && z < FAR) row.push([z, i]); }
+  const things = f => { for (let r = row.length - 1; r >= 0; r--) { const [z, i] = row[r]; if (!f(z)) continue; const l = lit(z), dim = col => blend(C.amb, col, .22 + .78 * l); for (const d of [-1, 1]) { const n = i * 2 + (d > 0 ? 1 : 0), h = hash(n), kind = h < .4 ? 'tree' : h < (wind ? .74 : .9) ? 'fan' : 'flag', x = d * (WALL + (kind === 'tree' ? 120 + hash(n + 7) * 170 : 44 + hash(n + 7) * 60)), [X, Y] = at(x, LIP, z), m = k(z); if (X * d - 60 * m > Math.max(Math.abs(left), Math.abs(right))) continue; const one = (id, a, b, q) => put(c, a, b, m, 0, () => THINGS[id](c, q, C, time, joy, dim)); c.globalAlpha = clamp((FAR - z) / 700); one(kind, X, Y, n); if (kind === 'fan') { if (hash(n + 3) < .7) one('fan', ...at(x + d * 46, LIP, z), n + 1000); if (!still && joy > 0 && hash(n + Math.floor(time * 7)) > .93) { light(); glow(c, X, Y - 70 * m, 60 * m, 60 * m, '#ffffff', 1); plain(); } } } } c.globalAlpha = 1; };
+  const posts = f => { if (!C.posts) return; for (const l of [...lamps].reverse()) { if (!f(l.z) || l.z < NEAR + 40 || l.z > FAR) continue; const m = k(l.z), [X, Y] = at(l.side * (WALL + 128), LIP, l.z), [hx, hy] = at(l.side * (WALL + 96), LIP + 268, l.z), o = ground(l.p), [px, py] = at(o.x, o.y, l.z); line(c, `M${X} ${Y}L${X} ${hy}L${hx} ${hy}`, INK, 15 * m); line(c, `M${X} ${Y}L${X} ${hy}L${hx} ${hy}`, blend(C.amb, '#c9d2f4', .6), 7 * m); light(); beam(c, hx, hy, px, py, 105 * m, l.col, where === 'night' ? .5 : .4); glow(c, hx, hy, 78 * m, 78 * m, l.col, 1); glow(c, hx, hy, 26 * m, 26 * m, '#ffffff', 1); plain(); } };
+  things(z => z >= 620); posts(z => z >= 620); things(z => z >= 0 && z < 620); posts(z => z >= 0 && z < 620);
+  glow(c, 0, -VP + 14, 330, 120, C.low, C.dark > .6 ? .45 : .7); // the air between us and the far end
+
+  // powder that blows off the edges and over the snow
+  const drift = (from, to, n, big) => { const dir = wind || 1, col = C.dark > .6 ? '#8f9cf0' : '#ffffff'; for (let i = 0; i < n; i++) { const z = NEAR + 60 + (((hash(i + 500) * 1500 + depth) % 1500) + 1500) % 1500; if (z < from || z >= to) continue; const u = (time * (.22 + hash(i + 77) * .2) * (wind ? 1.9 : 1) + hash(i)) % 1, m = k(z), over = i % 3, x = over ? dir * (-WALL - 40 + u * 330) : dir * (-300 + u * 700), y = over ? LIP + 12 + Math.sin(u * 3 + i) * 26 - u * u * 60 : ground(clamp(x, -WALL, WALL)).y + 10, [X, Y] = at(x, y, z); glow(c, X, Y, (over ? 95 : 150) * m * (.5 + u) * big, (over ? 34 : 20) * m * (.6 + u) * big, col, (C.dark > .6 ? .2 : .5) * Math.sin(u * Math.PI)); } };
+  const flakes = lite ? .5 : 1; drift(0, FAR, Math.round((where === 'storm' ? 34 : 18) * flakes), 1);
+
   // the right moment: the edge he is on his way to lights up when it is time to let go
-  if (s.mode === 'run' && !s.air && !night) { const e = toEdge(s), side = Math.sign(s.v); if (e < .42 && reaches(s)) { const on = e < FLIP_WINDOW * s.pipe.win, r = on ? 20 : 12 + e * 40; c.globalAlpha = on ? 1 : clamp((.42 - e) * 5); oval(c, side * (WALL + 2), -LIP, r, r, on ? '#ffe14d' : '#ffffff', 5); c.globalAlpha = 1; } }
-  // the rider
-  const g0 = ground(s.p); if (!s.air) put(c, g0.x, -g0.y, 1, -g0.a / RAD, () => oval(c, 0, 1, 50 * grow, 7 * grow, 'rgba(40,40,120,.28)', 0));
-  let hands; c.save(); c.translate(me.x, me.y); c.rotate(me.a * RAD); if (s.mode === 'fall' && s.rest < .6 && s.by !== 'slow') c.translate(0, -Math.sin(s.rest / .6 * Math.PI) * 40); hands = draw(c, poseOf(s, time), 0, 0, STAND * grow, { look, hold: holdOf(s) }); c.restore();
-  if (s.by && s.rest > .8) for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; put(c, me.x + hands.head[0] + Math.cos(a) * 30 * grow, me.y + hands.head[1] - 34 * grow + Math.sin(a) * 8, .8 * grow, a * 40, () => shape(c, 'M0 -9L2.600 -3L9 -2.600L4 1.600L5.600 8L0 4.400L-5.600 8L-4 1.600L-9 -2.600L-2.600 -3Z', '#ffe14d', 4)); }
-  if (s.arm) { const cw = s.arm.dir === 'up' ? s.dir : -s.dir, q = me.a * RAD, X = me.x + Math.sin(q) * 48, Y = me.y - Math.cos(q) * 48; for (let n = 0; n < s.arm.n; n++) put(c, X, Y, 1 + n * .22, me.a, () => { c.scale(cw, 1); const d = 'M-52 -42A67 67 0 0 1 52 -42'; line(c, d, INK, 13); line(c, d, '#ffe14d', 7); shape(c, 'M64 -26L38 -36L62 -58Z', '#ffe14d', 5); }); }
-  things(z => z < 0);
-  if (C.wind) { c.strokeStyle = '#ffffff'; c.lineCap = 'round'; for (let i = 0; i < 46; i++) { const sp = 420 + hash(i) * 420, X = left + ((((hash(i + 40) * W + C.wind * time * sp) % W) + W) % W), Y = top + ((hash(i + 90) * (bottom - top) + time * 130) % (bottom - top)); c.globalAlpha = .35 + hash(i + 7) * .5; c.lineWidth = 2 + hash(i + 3) * 3; c.beginPath(); c.moveTo(X, Y); c.lineTo(X - C.wind * (18 + hash(i) * 26), Y - 6); c.stroke(); } c.globalAlpha = 1; }
+  if (s.mode === 'run' && !s.air && where !== 'night') { const e = toEdge(s), side = Math.sign(s.v); if (e < .42 && reaches(s)) { const now = e < FLIP_WINDOW * s.pipe.win, r = now ? 20 : 12 + e * 40; if (now) { light(); glow(c, side * WALL, -LIP, 110, 110, '#ffe14d', .9); plain(); } c.globalAlpha = now ? 1 : clamp((.42 - e) * 5); oval(c, side * (WALL + 2), -LIP, r, r, now ? '#ffe14d' : '#ffffff', 5); c.globalAlpha = 1; } }
+  if (!noOne) {
+    // two spotlights never let go of him, so he is always the brightest thing here
+    const wx = me.x + Math.sin(me.a * RAD) * 60, wy = me.y - Math.cos(me.a * RAD) * 60, on = s.mode !== 'ready';
+    if (C.dark > .3) { light(); pool(c, on ? s.p : -EDGE + 30, 0, 120, 90, '#cfe0ff', where === 'night' ? .7 : .32, lite ? 5 : 11); for (const d of [-1, 1]) beam(c, d * 420, Math.min(top, -1150), wx, wy + 30, 85, '#dfe9ff', where === 'night' ? .3 : .2); glow(c, wx, wy, 150 * grow, 150 * grow, where === 'night' ? '#8fb4ff' : '#cfe4ff', .5); plain(); }
+    else { light(); glow(c, wx, wy, 130 * grow, 130 * grow, '#fff0c8', .28); plain(); }
+    const g0 = ground(s.p); if (!s.air && on) put(c, g0.x, -g0.y, 1, -g0.a / RAD, () => { const flat0 = clamp(1.25 - Math.abs(s.p) / (FLAT * 1.7)); if (where === 'ice' && !lite && flat0 > 0) { c.save(); c.globalAlpha = .16 * flat0; c.scale(1, -1); draw(c, poseOf(s, time), 0, -8, STAND * grow, { look, hold: holdOf(s) }); c.restore(); } oval(c, 0, 1, 50 * grow, 7 * grow, 'rgba(30,24,100,.34)', 0); });
+    let hands; c.save(); c.translate(me.x, me.y); c.rotate(me.a * RAD); if (s.mode === 'fall' && s.rest < .6 && s.by !== 'slow') c.translate(0, -Math.sin(s.rest / .6 * Math.PI) * 40); hands = draw(c, poseOf(s, time), 0, 0, STAND * grow, { look, hold: holdOf(s) }); c.restore();
+    if (s.by && s.rest > .8) for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; put(c, me.x + hands.head[0] + Math.cos(a) * 30 * grow, me.y + hands.head[1] - 34 * grow + Math.sin(a) * 8, .8 * grow, a * 40, () => shape(c, 'M0 -9L2.600 -3L9 -2.600L4 1.600L5.600 8L0 4.400L-5.600 8L-4 1.600L-9 -2.600L-2.600 -3Z', '#ffe14d', 4)); }
+    if (s.arm) { const cw = s.arm.dir === 'up' ? s.dir : -s.dir, q = me.a * RAD, X = me.x + Math.sin(q) * 48, Y = me.y - Math.cos(q) * 48; for (let n = 0; n < s.arm.n; n++) put(c, X, Y, 1 + n * .22, me.a, () => { c.scale(cw, 1); const d = 'M-52 -42A67 67 0 0 1 52 -42'; line(c, d, INK, 13); line(c, d, '#ffe14d', 7); shape(c, 'M64 -26L38 -36L62 -58Z', '#ffe14d', 5); }); }
+  }
+  things(z => z < 0); posts(z => z < 0); drift(NEAR, 0, 10, 1.25);
+
+  // the snow in the air. Real places in the room, so that it flies past near and far
+  const N = Math.round(260 * C.snow * flakes), gust = wind * 520, buckets = [[], [], []];
+  for (let i = 0; i < N; i++) { const z = NEAR + 20 + (((hash(i) * 1300 + depth * .55) % 1300) + 1300) % 1300, sp = .6 + hash(i + 9) * .8, x = (((hash(i + 200) * 1500 + (gust + 34) * time * sp) % 1500) + 1500) % 1500 - 750 + Math.sin(time * 1.4 + i) * 22, y = 1250 - (((hash(i + 400) * 1500 + time * (wind ? 300 : 105) * sp) % 1500) + 1500) % 1500, [X, Y] = at(x, y, z); if (X < left - 30 || X > right + 30 || Y < top - 20 || Y > bottom + 20) continue; buckets[z < 0 ? 2 : z < 420 ? 1 : 0].push(X, Y, k(z), sp); }
+  c.strokeStyle = c.fillStyle = C.sun ? '#fffbe8' : '#ffffff'; buckets.forEach((b, n) => { c.globalAlpha = [.5, .8, .9][n]; c.lineWidth = [2.2, 3.6, 7][n]; c.beginPath(); for (let i = 0; i < b.length; i += 4) { const X = b[i], Y = b[i + 1], q = b[i + 2] * b[i + 3]; c.moveTo(X, Y); c.lineTo(X - (wind ? wind * 46 * q : 1.2), Y - (wind ? 20 * q : 3 * q)); } c.stroke(); }); c.globalAlpha = 1;
+  if (where === 'storm' && !still) { const f = (time % 11) - 9.2; if (f > 0 && f < .5) { c.globalAlpha = .2 * (1 - f / .5); c.fillStyle = '#e6ecff'; c.fillRect(left, top, W, H); c.globalAlpha = 1; } }
+  if (!noOne) { g = c.createRadialGradient(v.x, top + H * .52, H * .34, v.x, top + H * .52, H * .78); g.addColorStop(0, 'rgba(10,6,50,0)'); g.addColorStop(1, `rgba(10,6,50,${C.dark > .3 ? .6 : .28})`); c.fillStyle = g; c.fillRect(left, top, W, H); }
   if (fx) fx.draw(c, ceil + top, left, W);
   c.restore();
 }
-const hex = s => s.match(/\d+/g).slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('');
 
-export class Effects { // snow that flies, and words in the air. Decoration only, so chance is allowed here
-  constructor() { this.bits = []; this.text = null; }
-  puff(x, y, n, up = 160, col = '#ffffff') { for (let i = 0; i < n; i++) this.bits.push({ x, y, vx: (Math.random() - .5) * 260, vy: -Math.random() * up, r: 3 + Math.random() * 6, t: .5 + Math.random() * .4, col }); if (this.bits.length > 260) this.bits.splice(0, 80); }
+export class Effects { // snow that flies, fireworks, and words in the air. Decoration only, so chance is allowed here
+  constructor() { this.bits = []; this.text = null; this.shake = 0; }
+  puff(x, y, n, up = 160, col = '#ffffff', side = 0) { for (let i = 0; i < n; i++) { const soft = i % 3 === 0; this.bits.push({ x, y, vx: (Math.random() - .5) * 260 + side, vy: -Math.random() * up, r: soft ? 16 + Math.random() * 26 : 2.5 + Math.random() * 5, t: .5 + Math.random() * .5, col, soft, g: soft ? 120 : 500 }); } if (this.bits.length > 420) this.bits.splice(0, 120); }
+  firework(x, y) { const col = ['#ffd35c', '#ff3fb4', '#2fd4ff', '#8dff8a'][Math.floor(Math.random() * 4)]; for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, q = 190 + Math.random() * 130; this.bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, r: 9, t: .9 + Math.random() * .5, col, fire: true, g: 170 }); } }
   say(a, b = '', col = '#fff', stay = 1.5) { this.text = { a, b, col, t: 1.5 - stay, from: 1.5 - stay }; }
-  step(dt) { for (const b of this.bits) { b.t -= dt; b.vy += 500 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } this.bits = this.bits.filter(b => b.t > 0); if (this.text && (this.text.t += dt) > 1.5) this.text = null; }
-  draw(c, y, left, W) { for (const b of this.bits) { c.globalAlpha = clamp(b.t * 3); oval(c, b.x, b.y, b.r, b.r, b.col, 0); } c.globalAlpha = 1; const q = this.text; if (q) { c.globalAlpha = clamp((1.5 - q.t) * 5); const pop = q.t - q.from < .15 ? .7 + (q.t - q.from) * 2 : 1, x = left + W / 2; put(c, x, y + 46, pop, 0, () => { words(c, q.a, 0, 0, 42, q.col, W - 40); if (q.b) words(c, q.b, 0, 40, 32, '#fff', W - 40); }); c.globalAlpha = 1; } }
+  step(dt) { this.shake = Math.max(0, this.shake - dt * 3); for (const b of this.bits) { b.t -= dt; b.vy += b.g * dt; if (b.soft || b.fire) { b.vx *= 1 - dt * 2.4; b.vy *= 1 - dt * 2.4; } b.x += b.vx * dt; b.y += b.vy * dt; if (b.soft) b.r += dt * 40; } this.bits = this.bits.filter(b => b.t > 0); if (this.text && (this.text.t += dt) > 1.5) this.text = null; }
+  draw(c, y, left, W) { for (const b of this.bits) { if (b.fire) { c.globalCompositeOperation = 'lighter'; glow(c, b.x, b.y, b.r * 2.4, b.r * 2.4, b.col, clamp(b.t * 1.6)); c.globalCompositeOperation = 'source-over'; } else if (b.soft) glow(c, b.x, b.y, b.r, b.r, b.col, clamp(b.t * 1.5) * .75); else { c.globalAlpha = clamp(b.t * 3); c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill(); } } c.globalAlpha = 1; const q = this.text; if (q) { c.globalAlpha = clamp((1.5 - q.t) * 5); const pop = q.t - q.from < .15 ? .7 + (q.t - q.from) * 2 : 1, x = left + W / 2; put(c, x, y + 46, pop, 0, () => { words(c, q.a, 0, 0, 42, q.col, W - 40); if (q.b) words(c, q.b, 0, 40, 32, '#fff', W - 40); }); c.globalAlpha = 1; } }
 }
