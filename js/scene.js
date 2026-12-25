@@ -1,7 +1,7 @@
 // Draws the world, for the game and for the picture. Only looks at the state, never changes it.
 // We stand at the bottom of the hill and look up along the pipe. The rider is at depth 0, and what he has passed gets smaller behind him.
 import { INK, shape, flat, line, oval, put, words } from './art.js';
-import { fan, buzz, COUNT } from './crowd.js';
+import { fan, buzz, visit } from './crowd.js';
 import { draw, idle, mix, mirror, POSES, PROPS, TALL } from './figure.js';
 import { ground, toEdge, reaches, FLAT, R, VERT, LIP, WALL, EDGE, FLIP_WINDOW, GRAB, DT } from './sim.js';
 export const STAND = 138, SPEED = 380, VP = 350; // the rider's height, how fast he rides down the hill, and the height where all lines meet
@@ -70,8 +70,8 @@ export function holdOf(s) { const id = s.air?.grab?.id, h = id && PROPS[id]; if 
 export class Trail { constructor() { this.dots = []; } add(s) { const g = ground(s.p); this.dots.push(s.air ? null : { x: g.x, y: g.y, t: s.tick }); if (this.dots.length > 420) this.dots.shift(); } }
 
 /* v: { x, y, scale, cx, cy, w, h }: the point x,y (y down, 0 is the floor) ends up at cx,cy on the canvas
-   lite: for phones that can't keep up. still: nothing that blinks or sweeps. noOne: only the place */
-export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, depth = 0, joy = 0, ceil = 0, grow = 1, lite = false, still = false, noOne = false } = {}) {
+   lite: for phones that can't keep up. still: nothing that blinks or sweeps. noOne: only the place. sharp: a picture to keep, so take the time it takes */
+export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, depth = 0, joy = 0, ceil = 0, grow = 1, lite = false, still = false, noOne = false, sharp = false } = {}) {
   const where = s.where || 'sunny', t = clamp(s.mode === 'idle' || s.mode === 'ready' ? .06 : s.tick / 3600), C = tone(where, t), wind = C.wind = s.wind || 0, sweep = still ? 0 : time;
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(v.cx, v.cy); c.scale(v.scale, v.scale); c.translate(-v.x, -v.y); c.lineJoin = c.lineCap = 'round';
   const left = v.x - v.cx / v.scale - 5, right = left + v.w / v.scale + 10, top = v.y - v.cy / v.scale - 5, bottom = top + v.h / v.scale + 10, W = right - left, H = bottom - top;
@@ -106,7 +106,7 @@ export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, d
 
   // people, trees, flags and floodlights along the edges, the farthest first
   const GAP = 95, first = Math.floor((NEAR + 90 - depth) / GAP), row = []; for (let i = first; i < first + (lite ? 22 : 34); i++) { const z = i * GAP + depth; if (z > NEAR + 60 && z < FAR) row.push([z, i]); }
-  const mind = buzz(s, joy), folk = (n, x, z) => { const [X, Y] = at(x, LIP, z); if (X < left - 60 || X > right + 60) return; const l = lit(z), step = C.dark > .3 ? Math.round(l * 3) / 3 : 1, h = hash(n + 21), who = Math.floor(hash(n + 5) * (COUNT + .7)); fan(c, Math.min(COUNT, who), X, Y, k(z) * 1.3, { b: mind, h, time, to: me, tint: where + step, dim: col => blend(C.amb, col, .22 + .78 * step) }); if (!still && joy > 0 && hash(n + Math.floor(time * 7)) > .94) { light(); glow(c, X, Y - 70 * k(z), 60 * k(z), 60 * k(z), '#ffffff', 1); plain(); } };
+  visit(s.town || 0, sharp ? 999 : lite ? 2 : 4); const mind = buzz(s, joy), folk = (n, x, z) => { const [X, Y] = at(x, LIP, z); if (X < left - 60 || X > right + 60) return; const l = lit(z), step = C.dark > .3 ? Math.round(l * 3) / 3 : 1, h = hash(n + 21); fan(c, n, X, Y, k(z) * 1.3, { b: mind, h, time, to: me, tint: where + step, dim: col => blend(C.amb, col, .22 + .78 * step) }); if (!still && joy > 0 && hash(n + Math.floor(time * 7)) > .94) { light(); glow(c, X, Y - 70 * k(z), 60 * k(z), 60 * k(z), '#ffffff', 1); plain(); } };
   const things = f => { for (let r = row.length - 1; r >= 0; r--) { const [z, i] = row[r]; if (!f(z)) continue; const l = lit(z), dim = col => blend(C.amb, col, .22 + .78 * l); for (const d of [-1, 1]) { const n = i * 2 + (d > 0 ? 1 : 0), h = hash(n), fade = clamp((FAR - z) / 700), one = (id, x) => { const [X, Y] = at(x, LIP, z), m = k(z); if (X * d - 60 * m > Math.max(Math.abs(left), Math.abs(right))) return; put(c, X, Y, m, 0, () => THINGS[id](c, n, C, time, joy, dim)); }; c.globalAlpha = fade;
     if (h < .34) one('tree', d * (WALL + 175 + hash(n + 7) * 150)); else if (h > (wind ? .78 : .92)) one('flag', d * (WALL + 40)); if (h < .9) { const crowd = z > 1500 || hash(n + 3) < .35 ? 1 : 2; for (let q = crowd - 1; q >= 0; q--) folk(n * 5 + q, d * (WALL + 44 + q * 52 + hash(n + q * 3) * 18), z + (q % 2) * 26); } } } c.globalAlpha = 1; };
   const posts = f => { if (!C.posts) return; for (const l of [...lamps].reverse()) { if (!f(l.z) || l.z < NEAR + 40 || l.z > FAR) continue; const m = k(l.z), [X, Y] = at(l.side * (WALL + 128), LIP, l.z), [hx, hy] = at(l.side * (WALL + 96), LIP + 268, l.z), o = ground(l.p), [px, py] = at(o.x, o.y, l.z); line(c, `M${X} ${Y}L${X} ${hy}L${hx} ${hy}`, INK, 15 * m); line(c, `M${X} ${Y}L${X} ${hy}L${hx} ${hy}`, blend(C.amb, '#c9d2f4', .6), 7 * m); light(); beam(c, hx, hy, px, py, 105 * m, l.col, where === 'night' ? .5 : .4); glow(c, hx, hy, 78 * m, 78 * m, l.col, 1); glow(c, hx, hy, 26 * m, 26 * m, '#ffffff', 1); plain(); } };

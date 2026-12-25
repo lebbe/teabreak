@@ -6,7 +6,7 @@ const W = 1080, H = 1330, B = 54, A = W - 2 * B, num = v => Math.floor(v).toLoca
 export const fonts = () => Promise.race([Promise.all(['400 40px "Lilita One"', '800 40px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 4000))]).catch(() => {}); // a canvas doesn't wait for fonts by itself
 export async function picture(s, { look, depth, trail, where }) {
   await fonts(); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), shot = document.createElement('canvas'); shot.width = shot.height = A;
-  const me = place(s); drawScene(shot.getContext('2d'), s, { x: me.x * .8, y: me.y, scale: A * .32 / STAND, cx: A / 2, cy: A * .9, w: A, h: A }, { look, time: 1, depth, trail, joy: s.by ? 0 : 1, grow: 1.6 });
+  const me = place(s); drawScene(shot.getContext('2d'), s, { x: me.x * .8, y: me.y, scale: A * .32 / STAND, cx: A / 2, cy: A * .9, w: A, h: A }, { look, time: 1, depth, trail, joy: s.by ? 0 : 1, grow: 1.6, sharp: true });
   x.fillStyle = '#fffdf8'; x.fillRect(0, 0, W, H); x.drawImage(shot, B, B); x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(B, B, A, A);
   const fit = (t, size, font, y, f) => { do x.font = `${size}px ${font}`; while (x.measureText(t).width > A && (size -= 2) > 20); x.fillStyle = f; x.fillText(t, B, y); };
   fit(`${num(s.score)} points`, 104, '"Lilita One",sans-serif', B + A + 104, INK); fit('Can you beat me?', 60, '"Lilita One",sans-serif', B + A + 180, '#c40f3b');

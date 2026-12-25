@@ -7,6 +7,7 @@ import { poseOf, holdOf, place } from '../js/scene.js';
 import { missions, check, count, did, empty, tidy, opened, ahead, onward, next, riderOpen, pipeOpen, wearOpen, ORDER, WHERE, PIPE_AT, WEAR_AT, RIDER_AT, STARS } from '../js/unlocks.js';
 import { road, filled, pipeList, leftToDo } from '../js/menu.js';
 import { moodOf, buzz } from '../js/crowd.js';
+import { person, looks } from '../js/people.js';
 import { VERSION } from '../js/version.js';
 const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 // Holds from the start, and does something when he is t seconds from the edge on jump number n
@@ -39,6 +40,14 @@ test('the journey goes on by itself', () => { const t = n => ({ stars: stars('bi
 test('the road shows how far he has come, and never runs backwards', () => { for (const who of ORDER) { let was = -1; for (let n = 0; n <= STARS; n++) { const f = filled(who, n); assert.ok(f >= was && f <= 100, `${who} ${n}`); was = f; assert.ok(!/undefined|NaN/.test(road({ stars: stars(who, n) }, who, 'sunny'))); } } assert.equal(filled('billie', 3), 25); assert.equal(filled('billie', 15), 100); });
 test('the pipes show stars or a lock, and only what is left to do', () => { const t = { stars: ['billie.sunny.0', 'billie.sunny.3'] }, h = pipeList(t, 'billie', {}, []); assert.equal(h.match(/class="pipe shut/g).length, 3); assert.ok(h.includes('1 more star<') && h.includes('5 more stars<')); assert.equal(h.match(/<s class="on"/g).length, 2); assert.equal(leftToDo(t, 'billie', 'sunny').match(/<li>/g).length, 3); assert.equal(leftToDo({ stars: stars('billie', 5) }, 'billie', 'sunny'), ''); });
 test('the crowd gapes at tricks, claps when he lands and winces when he falls', () => { const all = b => new Set(Array.from({ length: 60 }, (_, i) => moodOf({ fall: false, rest: 0, joy: 0, trick: 0, high: 0, ...b }, i / 60, 3))); assert.deepEqual([...all({ trick: .9 })].sort(), ['awe', 'point']); assert.ok(all({ joy: 1.6 }).has('cheer') && (all({ joy: 1.6 }).has('clapA') || all({ joy: 1.6 }).has('clapB'))); assert.deepEqual([...all({ fall: true, rest: 1 })], ['ouch']); assert.ok(all({}).has('watch')); assert.equal(buzz({ air: { t: .5, h: 100, spin: {}, did: [] } }, 0).trick, .5); });
+test('people are likely and unlikely, never impossible', () => {
+  const all = Array.from({ length: 60000 }, (_, n) => person(1 + n % 7, n)).filter(p => !p.dog), of = f => all.filter(f), part = (a, f) => a.filter(f).length / a.length, grown = p => p.age === 'adult' || p.age === 'old';
+  const women = of(p => p.sex === 'woman' && grown(p)), men = of(p => p.sex === 'man' && grown(p)), kids = of(p => p.kid), dark = of(p => ['#8a5534', '#6f4229'].includes(p.skin)), light = of(p => p.skin === '#ffe0ca'), blond = p => ['#e8b23c', '#f3d584'].includes(p.hair[1]);
+  const beard = part(women, p => p.beard); assert.ok(beard > 0 && beard < .015, `women with beards: ${beard}`); assert.ok(part(men, p => p.beard) > .2); assert.ok(part(kids, p => p.beard) < .005); assert.ok(part(men, p => p.lips) > 0 && part(men, p => p.lips) < .04 && part(women, p => p.lips) > .35);
+  assert.ok(part(light, blond) > .15 && part(dark, blond) < .02); assert.ok(part(dark, p => p.hair[0] === 'afro') > 5 * part(light, p => p.hair[0] === 'afro')); assert.ok(part(of(p => p.old), p => p.brows) > .7); assert.ok(part(all, p => p.sex === 'woman') > .45 && part(all, p => p.sex === 'man') > .45);
+  for (const p of all) assert.ok([p.h, p.w, p.gap, p.nose, p.round, p.eye].every(v => v > 0 && v < 9), JSON.stringify(p));
+});
+test('nearly everyone is one of a kind, and every town has its own people', () => { const a = Array.from({ length: 5000 }, (_, n) => looks(person(3, n))); assert.ok(new Set(a).size > 4890); assert.equal(looks(person(3, 44)), looks(person(3, 44))); assert.ok(Array.from({ length: 100 }, (_, n) => looks(person(3, n)) === looks(person(4, n))).filter(Boolean).length < 3); assert.equal(create('gerd', 'ice', 12).town, 12); });
 test('the trick that gave the game its name', () => { let tea = 0; const s = bot('gerd', { crowd: false, plan: [{ spin: 720, grabs: ['up'] }], each: s => { tea += s.events.filter(e => e.tea).length; } }); assert.ok(tea > 5 && s.seen['Tea Break 720'] > 5); });
 test('broken saves are repaired', () => assert.deepEqual(tidy({ owned: 'x', stars: ['no.1', 'billie.ice.9', 'billie.sunny', 7] }), empty()));
 test('the text in the game is English', () => { for (const f of ['index.html', ...readdirSync(new URL('../js', import.meta.url)).map(n => `js/${n}`)]) assert.ok(!/[æøå]/i.test(read(f)), f); });

@@ -16,7 +16,7 @@ if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie'
 // each rider has a pipe and clothes of his own
 if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
-const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
+const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
 let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, turn = 0, doneNow = [];
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
@@ -68,7 +68,7 @@ function pick(add = true) {
   $('pipes').innerHTML = pipeList(t, who, store.bests, news.pipe); news.pipe = []; only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
   const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); for (const q of $('pipes').querySelectorAll('canvas')) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); preview(q); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
 }
-function preview(q) { const where = q.parentNode.dataset.pipe, w = q.width, h = q.height; drawScene(q.getContext('2d'), { mode: 'idle', where, wind: PIPES[where].wind ? 1 : 0, tick: 0, p: 0 }, { x: 0, y: -350, scale: w / 660, cx: w / 2, cy: h * .5, w, h }, { time: time + 3, depth: time * 190, noOne: true, lite, still: calm }); }
+function preview(q) { const where = q.parentNode.dataset.pipe, w = q.width, h = q.height; drawScene(q.getContext('2d'), { mode: 'idle', town: store.tries + 1, where, wind: PIPES[where].wind ? 1 : 0, tick: 0, p: 0 }, { x: 0, y: -350, scale: w / 660, cx: w / 2, cy: h * .5, w, h }, { time: time + 3, depth: time * 190, noOne: true, lite, still: calm }); }
 function ready() {
   const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
   $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; tell(4);
