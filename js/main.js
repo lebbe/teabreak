@@ -17,7 +17,7 @@ if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie'
 if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
 const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
-let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, turn = 0, doneNow = [];
+let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [];
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
 // ---- fitting the phone ----
@@ -66,9 +66,15 @@ function home() {
 function pick(add = true) {
   state = 'pick'; finger = null; const t = store.done, who = store.who; $('me').innerHTML = `<span class="pic">${face(look0())}</span><span>${RIDERS[who].name}<small>${count(t, who)}${STAR}</small></span>${news.rider.length ? '<i class="dot"></i>' : ''}`; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
   $('pipes').innerHTML = pipeList(t, who, store.bests, news.pipe); news.pipe = []; only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
-  const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); for (const q of $('pipes').querySelectorAll('canvas')) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); preview(q); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
+  const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
 }
-function preview(q) { const where = q.parentNode.dataset.pipe, w = q.width, h = q.height; drawScene(q.getContext('2d'), { mode: 'idle', town: store.tries + 1, where, wind: PIPES[where].wind ? 1 : 0, tick: 0, p: 0 }, { x: 0, y: -350, scale: w / 660, cx: w / 2, cy: h * .5, w, h }, { time: time + 3, depth: time * 190, noOne: true, lite, still: calm }); }
+// Still pictures, so that the phone can rest. Each is drawn once and kept, and each pipe has its own people
+const stills = new Map();
+function preview(q) {
+  const where = q.parentNode.dataset.pipe, w = q.width, h = q.height, key = `${where} ${w} ${h}`, i = WHERE.indexOf(where); let g = stills.get(key);
+  if (!g) { g = document.createElement('canvas'); g.width = w; g.height = h; drawScene(g.getContext('2d'), { mode: 'idle', town: 1e6 + store.tries * 4 + i, where, wind: PIPES[where].wind ? 1 : 0, tick: 0, p: 0 }, { x: 0, y: -350, scale: w / 660, cx: w / 2, cy: h * .52, w, h }, { time: 4 + i * 7.3, depth: 700 + i * 1370, noOne: true, sharp: true, still: true }); stills.set(key, g); }
+  q.getContext('2d').drawImage(g, 0, 0); q.classList.add('on');
+}
 function ready() {
   const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
   $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; tell(4);
@@ -150,7 +156,7 @@ function paint(u) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
-  if (state === 'pick') { const all = $('pipes').querySelectorAll('canvas'); if (!calm && all.length) preview(all[turn++ % all.length]); return; }
+  if (state === 'pick') { if (todraw.length) preview(todraw.shift()); return; } // one for each frame, then nothing
   if (state === 'ready') { const n = Math.ceil(4 - wait); wait += dt; const m = Math.ceil(4 - wait); if (m <= 0) dropIn(); else if (m !== n) tell(m); }
   if (state === 'run') {
     if (gap > .001 && gap < .2) { slow = slow * .985 + (gap > .027 ? .015 : 0); if (slow > .6 && !lite) { lite = true; resize(); } } // a phone that can't keep up gets fewer flakes and softer edges
