@@ -39,22 +39,22 @@ export const BASE = {
 const p = o => ({ ...BASE, ...o });
 // All poses are for a rider on his way to the right. mirror() turns them.
 export const POSES = {
-  stand: p({ turn: 14, hip: 84, handLx: -20, handLy: 50, handRx: 24, handRy: 48 }),
-  ride: p({ turn: 24, hip: 78, lean: 5, handLx: -42, handLy: 16, handRx: 44, handRy: 14, hairX: -8, hairUp: 6 }),
-  crouch: p({ turn: 26, hip: 47, lean: 20, head: -12, handLx: -40, handLy: 12, handRx: 38, handRy: 26, hairX: -16, hairUp: 14, mouth: 'grit' }),
-  pop: p({ turn: 20, hip: 85, lean: -2, handLx: -40, handLy: -26, handRx: 42, handRy: -34, hairUp: -6, mouth: 'open' }),
-  air: p({ turn: 20, hip: 66, lean: 6, handLx: -46, handLy: -6, handRx: 46, handRy: -4, hairUp: 20, mouth: 'open' }),
+  stand: p({ turn: 14, hip: 94, handLx: -20, handLy: 50, handRx: 24, handRy: 48 }),
+  ride: p({ turn: 24, hip: 88, lean: 5, handLx: -42, handLy: 16, handRx: 44, handRy: 14, hairX: -8, hairUp: 6 }),
+  crouch: p({ turn: 26, hip: 50, lean: 20, head: -12, handLx: -40, handLy: 12, handRx: 38, handRy: 26, hairX: -16, hairUp: 14, mouth: 'grit' }),
+  pop: p({ turn: 20, hip: 95, lean: -2, handLx: -40, handLy: -26, handRx: 42, handRy: -34, hairUp: -6, mouth: 'open' }),
+  air: p({ turn: 20, hip: 70, lean: 6, handLx: -46, handLy: -6, handRx: 46, handRy: -4, hairUp: 20, mouth: 'open' }),
   tuck: p({ turn: 12, hip: 40, lean: 12, head: 8, handLx: -28, handLy: 34, handRx: 26, handRy: 36, hairUp: 16, mouth: 'grit' }),
-  spin: p({ turn: 8, hip: 70, lean: 0, handLx: -24, handLy: 24, handRx: 24, handRy: 26, hairUp: 26, mouth: 'oh' }),
+  spin: p({ turn: 8, hip: 76, lean: 0, handLx: -24, handLy: 24, handRx: 24, handRy: 26, hairUp: 26, mouth: 'oh' }),
   indy: p({ turn: 16, hip: 34, lean: 26, head: -16, gripL: 1, gl: 2, handRx: 46, handRy: -30, hairUp: 18, handL: 'grip', mouth: 'smile' }),
   method: p({ turn: 16, hip: 46, lean: 24, head: -14, by: -10, br: -24, gripR: 1, gr: 34, handLx: -48, handLy: -34, hairUp: 18, handR: 'grip', mouth: 'open' }),
   nose: p({ turn: 24, hip: 40, lean: 20, head: -10, br: -26, by: -6, gripR: 1, gr: 56, handLx: -50, handLy: -20, handR: 'grip', mouth: 'grit' }),
   tail: p({ turn: 6, hip: 40, lean: -20, head: 12, br: 26, by: -6, gripL: 1, gl: -56, handRx: 50, handRy: -26, handL: 'grip', mouth: 'open' }),
   tea: p({ turn: 14, hip: 42, lean: -10, head: 6, by: -4, br: -8, handLx: -34, handLy: 32, handRx: 34, handRy: 4, handR: 'grip', mouth: 'smile' }),
-  selfie: p({ turn: 6, hip: 62, lean: -8, head: 8, br: -8, handLx: -38, handLy: 14, handRx: 46, handRy: -34, handR: 'grip', mouth: 'open' }),
-  starfish: p({ turn: 0, hip: 84, lean: 0, stance: 34, handLx: -50, handLy: -34, handRx: 50, handRy: -34, hairUp: 24, mouth: 'open' }),
+  selfie: p({ turn: 6, hip: 68, lean: -8, head: 8, br: -8, handLx: -38, handLy: 14, handRx: 46, handRy: -34, handR: 'grip', mouth: 'open' }),
+  starfish: p({ turn: 0, hip: 92, lean: 0, stance: 34, handLx: -50, handLy: -34, handRx: 50, handRy: -34, hairUp: 24, mouth: 'open' }),
   superman: p({ turn: 34, hip: 66, lean: 58, head: -44, bx: -34, by: 4, br: 34, handLx: -14, handLy: 34, handRx: 58, handRy: -14, handR: 'grip', mouth: 'smile', hairX: -14 }),
-  cheer: p({ turn: 0, hip: 82, lean: -3, head: 5, handLx: -32, handLy: -50, handRx: 34, handRy: -50, mouth: 'open', hairUp: 6 }),
+  cheer: p({ turn: 0, hip: 94, lean: -3, head: 5, handLx: -32, handLy: -50, handRx: 34, handRy: -50, mouth: 'open', hairUp: 6 }),
   crash: p({ turn: 14, hip: 19, hipX: -30, lean: -16, head: 14, bx: 34, by: -12, br: -34, handLx: -36, handLy: 40, handRx: 36, handRy: -6, hairUp: 14, mouth: 'oh' })
 };
 export function mix(a, b, t) { const o = {}; for (const k in BASE) o[k] = typeof BASE[k] === 'number' ? a[k] + (b[k] - a[k]) * t : t < .5 ? a[k] : b[k]; return o; }
@@ -66,7 +66,7 @@ export function mirror(a) {
   for (const [l, r] of [['handL', 'handR'], ['armL', 'armR']]) { o[l] = q[r]; o[r] = q[l]; }
   return o;
 }
-export function idle(time) { return { ...POSES.stand, hip: 83 + Math.sin(time * 2.6) * 1.4, handLy: 50 + Math.sin(time * 2.6 + .6) * 1.6, handRy: 48 + Math.sin(time * 2.6 + .3) * 1.6, head: Math.sin(time * 1.3) * 3 }; }
+export function idle(time) { return { ...POSES.stand, hip: 93 + Math.sin(time * 2.6) * 1.4, handLy: 50 + Math.sin(time * 2.6 + .6) * 1.6, handRy: 48 + Math.sin(time * 2.6 + .3) * 1.6, head: Math.sin(time * 1.3) * 3 }; }
 
 // ---- shapes ----
 export const circ = (x, y, r, q = r) => `M${n(x - r)} ${n(y)}a${n(r)} ${n(q)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(q)} 0 1 0 ${n(-2 * r)} 0Z`;
@@ -99,23 +99,28 @@ export function build(pose, { look = LOOKS.mia, hold = {} } = {}) {
 
   // the board. Turned away from us it looks shorter
   const bc = Math.cos(q.br * RAD), bs = Math.sin(q.br * RAD), short = (co < 0 ? -1 : 1) * Math.max(.24, Math.abs(co)), onBoard = (u, up = 0) => [q.bx + u * short * bc + up * bs, q.by - 5 + u * short * bs - up * bc];
-  const board = () => inside(q.bx, q.by - 5, q.br, 1, () => {
-    const k = short, d = `M${n(-64 * k)} -8Q${n(-58 * k)} 1 ${n(-46 * k)} 1H${n(46 * k)}Q${n(58 * k)} 1 ${n(64 * k)} -8`;
-    add(d, null, LINE, 13); add(d, null, C.board, 7); add(`M${n(-24 * k)} 1H${n(24 * k)}`, null, C.board2, 7);
+  const board = () => inside(q.bx, q.by - 5, q.br, 1, () => { // seen a little from above: the deck they stand on, and the edge under it
+    const x = v => n(v * short), deck = `M${x(-67)} -11C${x(-63)} -5 ${x(-55)} -4 ${x(-46)} -4H${x(46)}C${x(55)} -4 ${x(63)} -5 ${x(67)} -11C${x(71)} -5 ${x(64)} 1 ${x(56)} 3.500Q${x(51)} 5 ${x(44)} 5H${x(-44)}Q${x(-51)} 5 ${x(-56)} 3.500C${x(-64)} 1 ${x(-71)} -5 ${x(-67)} -11Z`;
+    add(deck, C.board, LINE, W * 1.7); add(deck, C.board); for (const v of [-1, 1]) add(`M${x(v * 47)} -4L${x(v * 53)} -4L${x(v * 49)} 5L${x(v * 43)} 5Z`, C.board2); add(`M${x(-56)} 2.600Q${x(-51)} 4 ${x(-44)} 4H${x(44)}Q${x(51)} 4 ${x(56)} 2.600`, null, C.board2, 2.2);
   });
-  // legs: hip, knee, ankle, and the shoe that belongs to the same leg
-  const legs = [-1, 1].map(s => {
-    const L = s < 0, [x, y] = onBoard(s * q.stance, 2), hx = px + s * (he ? 11 : 10.5) * co, r = he ? 14 : 12.5;
-    const b = bend(hx, py, x, y - 11, 42, 42, [s * .5 * co + face * Math.abs(si) * .5, -.3]);
-    return { s, far: s * si, y, draw() {
-      group([[cap(hx, py, r, b.jx, b.jy, r * .8), C.legs], [cap(b.jx, b.jy, r * .8, b.x, b.y, r * .78), C.legs]]);
-      add(cap(b.jx - face * 3, b.jy + 5, 2, b.x - face * 2.6, b.y - 4, 1.8), C.legsShade);
-      const toe = si * 15, down = 3 + Math.abs(co) * 3; // the shoe points where the figure faces
-      inside(b.x, b.y, q.br, 1, () => {
-        group([[cap(-toe * .3, 4, 7.6, toe, 1 + down, 7.4), C.shoe], [cap(-toe * .35, 9, 3.2, toe * 1.05, 6.500 + down, 3.2), C.sole]]); ink(`M${n(toe * .1 - 4)} -1h8`, 2.2);
-      });
-    } };
-  }).sort((a, b) => Math.abs(si) > .15 ? b.far - a.far : a.y - b.y); // the far leg first, with its own shoe: the near leg covers both
+  // legs: hip, knee, ankle, and the boot that belongs to the same leg. The trousers end in a cuff over the boot
+  const hw = (he ? 11 : 10) * co, legs = [-1, 1].map(s => {
+    const [x, y] = onBoard(s * q.stance, 2), hx = px + s * hw, r = he ? 14 : 12.5, b = bend(hx, py, x, y - 19, 38, 38, [s * .5 * co + face * Math.abs(si) * .5, -.3]);
+    const d = Math.hypot(b.x - b.jx, b.y - b.jy) || 1, ux = (b.x - b.jx) / d, uy = (b.y - b.jy) / d, k = r * .82, e = r * .8, P = (u, v) => `${n(b.jx + ux * u - uy * v)} ${n(b.jy + uy * u + ux * v)}`, end = d + 1;
+    const shin = `M${P(0, -k)}L${P(end, -e)}Q${P(end + 4, 0)} ${P(end, e)}L${P(0, k)}Z`;
+    return { s, far: s * si, y, cloth: [cap(hx, py, r, b.jx, b.jy, k), shin],
+      boot() { const t = si * 9 + s * co * 2.5, w = 9.5 + Math.abs(si) * 3.5; inside(b.x, b.y, q.br, 1, () => { // the toe points where the figure faces
+        const w1 = w + .8; group([[`M-8.500 -7H8.500L${n(8.8 + t * .25)} 12H${n(-8.8 + t * .25)}Z`, C.shoe], [`M${n(t - w)} 16C${n(t - w - .5)} 6 ${n(t - w * .55)} 4.500 ${n(t)} 4.500C${n(t + w * .55)} 4.500 ${n(t + w + .5)} 6 ${n(t + w)} 16Z`, C.shoe], [`M${n(t - w1)} 15H${n(t + w1)}V18Q${n(t + w1)} 19.500 ${n(t + w1 - 2)} 19.500H${n(t - w1 + 2)}Q${n(t - w1)} 19.500 ${n(t - w1)} 18Z`, C.sole]]);
+        for (const [y, r] of [[10.5, w - .2], [1, 8.4]]) { const m = y > 5 ? t : t * .15, d = `M${n(m - r)} ${y + 1}Q${n(m)} ${y - 2.5} ${n(m + r)} ${y + 1}`; add(d, null, LINE, 6); add(d, null, C.strap || C.board2, 3); } // the bindings hold him to the board
+      }); },
+      folds() { add(`M${P(6, s * co * -k * .35)}L${P(d - 8, s * co * -e * .2)}`, null, C.legsShade, 3.4); ink(`M${P(end - 4.5, -e * .94)}Q${P(end - .5, 0)} ${P(end - 4.5, e * .94)}`, 2); } };
+  }).sort((a, b) => Math.abs(si) > .15 ? b.far - a.far : a.y - b.y); // the far leg first, with its own boot: the near leg covers both
+  const seat = () => { const w = Math.abs(hw) + (he ? 13.5 : 12); return `M${n(px - w)} ${n(py - 5)}H${n(px + w)}V${n(py + 8)}Q${n(px + w * .5)} ${n(py + 25)} ${n(px)} ${n(py + 25)}Q${n(px - w * .5)} ${n(py + 25)} ${n(px - w)} ${n(py + 8)}Z`; };
+  const trousers = () => {
+    const front = Math.abs(si) < .55, all = l => l.cloth.map(d => [d, C.legs]);
+    if (front) { for (const l of legs) l.boot(); group([...all(legs[0]), ...all(legs[1]), [seat(), C.legs]]); for (const l of legs) l.folds(); ink(`M${n(px + si * 4)} ${n(py + 14)}V${n(py + 24)}`, 2); } // both legs grow out of the same hips
+    else legs.forEach((l, i) => { l.boot(); group(i ? [...all(l), [seat(), C.legs]] : all(l)); l.folds(); });
+  };
 
   // arms: shoulder, elbow, hand
   const arms = [-1, 1].map(s => {
@@ -143,8 +148,8 @@ export function build(pose, { look = LOOKS.mia, hold = {} } = {}) {
   });
   const cuff = a => { const { jx, jy, x, y } = a.b, d = Math.hypot(x - jx, y - jy) || 1, ux = (x - jx) / d, uy = (y - jy) / d, r = a.rl; add(`M${n(x - ux * 5 - uy * r)} ${n(y - uy * 5 + ux * r)}L${n(x - ux * 5 + uy * r)} ${n(y - uy * 5 - ux * r)}`, null, C.topShade, 3); };
 
-  const sh = wide(he ? 29 : 21), wa = wide(he ? 19 : 14.5), hi = wide(he ? 19.5 : 20), T = -LEN;
-  const torso = `M0 ${T - 2}C${n(sh * .5)} ${T - 2} ${n(sh)} ${T} ${n(sh)} ${T + 12}C${n(sh)} ${T + 24} ${n(wa)} -28 ${n(wa)} -20C${n(wa)} -12 ${n(hi)} -8 ${n(hi)} 4Q0 14 ${n(-hi)} 4C${n(-hi)} -8 ${n(-wa)} -12 ${n(-wa)} -20C${n(-wa)} -28 ${n(-sh)} ${T + 24} ${n(-sh)} ${T + 12}C${n(-sh)} ${T} ${n(-sh * .5)} ${T - 2} 0 ${T - 2}Z`;
+  const sh = wide(he ? 29 : 21), wa = wide(he ? 21 : 16.5), hi = wide(he ? 26.5 : 24), T = -LEN;
+  const torso = `M0 ${T - 2}C${n(sh * .5)} ${T - 2} ${n(sh)} ${T} ${n(sh)} ${T + 12}C${n(sh)} ${T + 24} ${n(wa)} -28 ${n(wa)} -20C${n(wa)} -10 ${n(hi)} -6 ${n(hi)} 9Q0 17 ${n(-hi)} 9C${n(-hi)} -6 ${n(-wa)} -10 ${n(-wa)} -20C${n(-wa)} -28 ${n(-sh)} ${T + 24} ${n(-sh)} ${T + 12}C${n(-sh)} ${T} ${n(-sh * .5)} ${T - 2} 0 ${T - 2}Z`;
   const [nx, ny] = body(si * 2, T - 1), headAt = fn => inside(nx, ny, q.lean * .4 + q.head, 1, fn);
   const lock = (x, y, w, tx, ty) => { const s = Math.sign(x) || 1, a = -s * q.hairUp * 1.3 * RAD, vx = tx - x, vy = ty - y, ex = x + vx * Math.cos(a) - vy * Math.sin(a) + q.hairX, ey = y + vx * Math.sin(a) + vy * Math.cos(a); return `M${x - w} ${y}Q${n((x + ex) / 2 - w - s * 3)} ${n((y + ey) / 2)} ${n(ex)} ${n(ey)}Q${n((x + ex) / 2 + w - s * 3)} ${n((y + ey) / 2)} ${x + w} ${y}Z`; };
 
@@ -161,7 +166,7 @@ export function build(pose, { look = LOOKS.mia, hold = {} } = {}) {
     else if (C.deco === 'pearls') for (const [x, y] of [[-10, -50], [-6, -45], [0, -43], [6, -45], [10, -50]]) add(circ(x * (.6 + .4 * co) + si * 4, y, 3), '#fffdf4', LINE, 2.4);
     else if (C.deco === 'panel') { const x = si * 5; add(`M${n(x - 9)} -34h18v13h-18Z`, '#5a6390', LINE, 3); add(circ(x - 4, -28, 2.2), '#ffe14d'); add(circ(x + 4, -28, 2.2), c); }
     else if (C.deco === 'spark') { const x = si * 5; add(`M${n(x)} -46L${n(x + 4)} -34L${n(x + 14)} -30L${n(x + 4)} -26L${n(x)} -14L${n(x - 4)} -26L${n(x - 14)} -30L${n(x - 4)} -34Z`, c, LINE, 3); }
-    else if (C.deco === 'belly') { add(circ(si * 5, -18, wa * .62, 15), C.topShade); }
+    else if (C.deco === 'belly') { add(circ(si * 5, -16, wa * .62, 16), C.topShade); }
     else if (C.deco === 'tie') { const x = si * 6; add(`M${n(x - 11)} ${T + 1}L${n(x)} -22L${n(x + 11)} ${T + 1}Z`, '#fff', LINE, 2.6); add(`M${n(x)} -46L${n(x - 9)} -51V-41ZM${n(x)} -46L${n(x + 9)} -51V-41Z`, c, LINE, 3); add(circ(x, -14, 1.8) + circ(x, -7, 1.8), '#fff'); }
     else if (C.deco === 'medal') { const x = si * 5; add(`M${n(x - 12)} ${T + 1}L${n(x)} -28L${n(x + 12)} ${T + 1}`, null, LINE, 7); add(`M${n(x - 12)} ${T + 1}L${n(x)} -28L${n(x + 12)} ${T + 1}`, null, c, 4); add(circ(x, -24, 7.5), '#fff3b8', LINE, 3); }
   };
@@ -169,12 +174,12 @@ export function build(pose, { look = LOOKS.mia, hold = {} } = {}) {
   const all = () => {
     if (C.long) headAt(() => { const h = -si * 9; group([[circ(h, -32, 28, 27), C.hair], ...[[-14, -31, 12, -31, 22], [14, -31, 12, 31, 22], [-5, -26, 12, -14, 33], [5, -26, 12, 14, 33]].map(([x, y, w, a, b]) => [lock(x + h, y, w, a * (.6 + .4 * co) + h * 1.6, b), C.hair])]); });
     for (const a of arms) if (a.k === 'back') a.whole();
-    board(); for (const l of legs) l.draw();
+    board(); trousers();
     // the neck, the body and the upper arms share one outline, so the arms grow out of the shoulders
-    const mid = arms.filter(a => a.k === 'mid'); headAt(() => add(cap(0, -14, he ? 9 : 6.4, 0, 6, he ? 10.5 : 7), LINE, LINE, W * 2));
-    for (const a of mid) add(a.upper, LINE, LINE, W * 2); inside(px, py, q.lean, 1, () => { add(torso, LINE, LINE, W * 2); add(torso, C.top); add(`M${n(hi * .3)} 9Q${n(hi * .8)} 8 ${n(hi)} 4C${n(hi)} -8 ${n(wa)} -12 ${n(wa)} -20C${n(wa)} -28 ${n(sh)} ${T + 24} ${n(sh)} ${T + 12}Q${n(wa * .6)} -26 ${n(hi * .3)} 9Z`, C.topShade); if (!C.fur) ink(`M${n(-hi * .96)} 0Q0 9 ${n(hi * .96)} 0`, 2.4); if (!late) deco(); });
-    headAt(() => { add(cap(0, -14, he ? 9 : 6.4, 0, 6, he ? 10.5 : 7), C.skin); add(`M${he ? -9 : -6} -9Q0 1 ${he ? 9 : 6} -9V-14H${he ? -9 : -6}Z`, C.skinShade); });
-    if (!C.fur && !late && (backs || C.deco !== 'pearls')) headAt(() => { const u = he ? 13 : 10, d = `M${-u} -8Q0 -1 ${u} -8L${u + 2} 3Q0 11 ${-u - 2} 3Z`; add(d, C.topShade, LINE, W * 1.2); add(d, C.topShade); });
+    const mid = arms.filter(a => a.k === 'mid'); const collar = !C.fur && !late && (backs || C.deco !== 'pearls'), low = collar ? -4 : 6; headAt(() => add(cap(0, -14, he ? 9 : 6.4, 0, low, he ? 10.5 : 7), LINE, LINE, W * 2));
+    for (const a of mid) add(a.upper, LINE, LINE, W * 2); inside(px, py, q.lean, 1, () => { add(torso, LINE, LINE, W * 2); add(torso, C.top); add(`M${n(hi * .3)} 12.700Q${n(hi * .8)} 11.500 ${n(hi)} 9C${n(hi)} -6 ${n(wa)} -10 ${n(wa)} -20C${n(wa)} -28 ${n(sh)} ${T + 24} ${n(sh)} ${T + 12}Q${n(wa * .6)} -26 ${n(hi * .3)} 12.700Z`, C.topShade); if (!C.fur) ink(`M${n(-hi * .985)} 3.500Q0 11 ${n(hi * .985)} 3.500`, 2.4); if (!late) deco(); });
+    headAt(() => { add(cap(0, -14, he ? 9 : 6.4, 0, low, he ? 10.5 : 7), C.skin); add(`M${he ? -9 : -6} -9Q0 1 ${he ? 9 : 6} -9V-14H${he ? -9 : -6}Z`, C.skinShade); });
+    if (collar) headAt(() => { const u = he ? 13 : 10, d = `M${-u} -8Q0 -1 ${u} -8L${u + 2} 3Q0 11 ${-u - 2} 3Z`; add(d, C.topShade, LINE, W * 1.2); add(d, C.topShade); });
     if (late) inside(px, py, q.lean, 1, deco);
     for (const a of mid) { // then only the inner edge of the upper arm is inked, and the forearm, which can cross the body, gets a whole outline
       const { jx, jy } = a.b, d = Math.hypot(jx - a.x0, jy - a.y0) || 1, ux = (jx - a.x0) / d, uy = (jy - a.y0) / d, i = -a.s * Math.sign(ux * 0 + uy || 1), e = u => { const r = a.ru + (a.rl + 1 - a.ru) * u + 1.8; return `${n(a.x0 + ux * d * u - uy * r * -i * Math.sign(uy || 1))} ${n(a.y0 + uy * d * u + ux * r * -i * Math.sign(uy || 1))}`; };
