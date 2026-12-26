@@ -57,6 +57,29 @@ export const POSES = {
   cheer: p({ turn: 0, hip: 94, lean: -3, head: 5, handLx: -32, handLy: -50, handRx: 34, handRy: -50, mouth: 'open', hairUp: 6 }),
   crash: p({ turn: 14, hip: 19, hipX: -30, lean: -16, head: 14, bx: 34, by: -12, br: -34, handLx: -36, handLy: 40, handRx: 36, handRy: -6, hairUp: 14, mouth: 'oh' })
 };
+// The tricks that are swiped before the jump. u: 0..1, how far he has come. time: seconds, for what sways and waves
+Object.assign(POSES, {
+  handplant: p({ turn: 10, hip: 122, by: -68, br: 14, rot: 170, lean: 10, head: -62, gripL: 1, gl: -20, handL: 'grip', handRx: 22, handRy: -60, armR: 'front', hairUp: -30, mouth: 'open' }),
+  headstand: p({ turn: 0, hip: 124, by: -46, rot: 180, handLx: -52, handLy: -18, handRx: 52, handRy: -18, mouth: 'grit' }),
+  sitdown: p({ turn: 10, hip: 16, by: 54, br: 4, lean: -4, head: 8, handLx: 2, handLy: 26, handRx: -2, handRy: 28, handL: 'grip', handR: 'grip', armL: 'front', armR: 'front', mouth: 'smile' }),
+  claws: p({ turn: 0, hip: -96, by: 188, handLx: -8, handLy: -62, handRx: 8, handRy: -62, handL: 'grip', handR: 'grip', mouth: 'open', armL: 'front', armR: 'front' }),
+  mctwist: p({ turn: 14, hip: 40, lean: 18, head: -8, br: -10, gripL: 1, gl: 4, handL: 'grip', handRx: 40, handRy: -34, hairUp: 24, mouth: 'open' }),
+  cannonball: p({ turn: 20, hip: 32, lean: 24, head: 4, handLx: -10, handLy: 40, handRx: 22, handRy: 40, hairUp: 22, mouth: 'grit' }),
+  rocking: p({ turn: 24, hip: 44, hipX: -14, lean: -34, head: 16, handLx: -20, handLy: -30, handRx: 18, handRy: -34, armL: 'back', armR: 'back', mouth: 'smile' }),
+  angel: p({ turn: 0, hip: 90, stance: 36, handLx: -56, handLy: 0, handRx: 56, handRy: 0, mouth: 'smile' })
+});
+export function stunt(id, u = .5, time = 0) {
+  const q = { ...POSES[id] }, w = Math.sin(time * 9);
+  if (id === 'handplant') { q.rot += Math.sin(time * 5) * 4; q.br += w * 5; }
+  if (id === 'headstand') q.turn = time * 420 % 360;
+  if (id === 'sitdown') { q.br += Math.sin(time * 5) * 9; q.handLy += w * 3; q.handRy -= w * 3; q.head += Math.sin(time * 2.5) * 5; }
+  if (id === 'claws') { q.hipX = Math.sin(time * 4) * 7; q.bx = Math.sin(time * 4 - .5) * 15; q.br = Math.sin(time * 4 - .5) * -9; }
+  if (id === 'mctwist') { q.rot -= 360 * u; q.turn += 360 * u; }
+  if (id === 'cannonball') q.rot += 720 * u;
+  if (id === 'rocking') q.rot = -28 + Math.sin(u * Math.PI * 4) * 30;
+  if (id === 'angel') { q.rot = -78; q.handLy = q.handRy = -4 + Math.sin(u * Math.PI * 6) * 42; q.stance += Math.sin(u * Math.PI * 6) * 9; }
+  return q;
+}
 export function mix(a, b, t) { const o = {}; for (const k in BASE) o[k] = typeof BASE[k] === 'number' ? a[k] + (b[k] - a[k]) * t : t < .5 ? a[k] : b[k]; return o; }
 // Turn a pose the other way. Use this, never a mirrored canvas: light, hair parting and text on clothes stay right.
 export function mirror(a) {
@@ -242,6 +265,9 @@ export function svg(pose, opt = {}) {
 }
 // Things in the hand. The parts are { d, f, s, w }, round 0,0 = the middle of the fist
 export const PROPS = {
+  sitdown: { // knitting: a needle in each hand, and a scarf that grows
+    L: { a: 0, parts: [{ d: 'M-9 9L18 -24', s: LINE, w: 6 }, { d: 'M-9 9L18 -24', s: '#ffe14d', w: 2.8 }] },
+    R: { a: 0, parts: [{ d: 'M-15 -8H3V24L-1 30L-5 25L-9 31L-15 25Z', f: '#35c9e8', s: LINE, w: 4 }, { d: 'M-14 2H2M-14 12H2M-14 21H2', s: '#fff3e0', w: 3 }, { d: 'M9 9L-18 -24', s: LINE, w: 6 }, { d: 'M9 9L-18 -24', s: '#ffe14d', w: 2.8 }] } },
   tea: { R: { a: 0, parts: [{ d: 'M8 -12q15 1 11 11q-3 7 -13 7', s: LINE, w: 8 }, { d: 'M8 -12q15 1 11 11q-3 7 -13 7', s: '#fffdf8', w: 3.5 }, { d: 'M-15 -20H13L9 10H-11Z', f: '#fffdf8', s: LINE, w: 4 }, { d: 'M-15 -20H13L12 -14H-14Z', f: '#a5562c' }, { d: 'M-6 -28q-5 -6 0 -12t0 -11M5 -28q-5 -6 0 -12t0 -11', s: '#ffffffcc', w: 3 }] } },
   selfie: { R: { a: 14, parts: [{ d: 'M-9 -27Q-9 -30 -6 -30H8Q11 -30 11 -27V12Q11 15 8 15H-6Q-9 15 -9 12Z', f: '#2b2140', s: LINE, w: 4 }, { d: 'M-5.500 -25H7.500V8H-5.500Z', f: '#7fe0ff' }] } }
 };

@@ -74,3 +74,6 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 #skip{margin-top:auto;font:400 22px/1.2 "Lilita One",sans-serif;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
 @media(prefers-reduced-motion:reduce){.pipe.fresh,.pipe.fresh canvas,.pipe.fresh .arc,#count.go{animation:none}.pipe.fresh .lock{display:none}}
 .pipe canvas{opacity:0;transition:opacity .25s}.pipe canvas.on{opacity:1}
+
+.way{width:20px;height:20px;flex:none}.moment{width:36px;height:30px;flex:none}
+.when{display:inline-flex;align-items:center;gap:5px;font:800 14px/1.1 Nunito,sans-serif;color:var(--ink);padding:2px 9px 2px 4px;border-radius:10px}.when.snow{background:#bfe8ff}.when.air{background:#ffe98a}
