@@ -1,4 +1,4 @@
-import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES } from './sim.js';
+import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES, METER } from './sim.js';
 import { drawScene, place, pace, raised, Effects, Trail, STAND, SPEED } from './scene.js';
 import { LOOKS, OUTFITS, dress } from './figure.js';
 import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE } from './unlocks.js';
@@ -10,6 +10,7 @@ import { manual, play as move } from './manual.js';
 import { VERSION, newer, update } from './version.js';
 import * as sound from './sound.js';
 import * as music from './music.js';
+import { School, LESSONS } from './school.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), cv = $('view'), ctx = cv.getContext('2d'), num = v => Math.floor(v).toLocaleString('en-US');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WIDE = 625, SWIPE = 14, QUICK = 130; // world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
@@ -20,7 +21,8 @@ if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie'
 if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
 const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
-let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [];
+let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
+const green = () => !store.school && !store.done.stars.length; // never been here: the first ride is the tutorial
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
 // ---- fitting the phone ----
@@ -28,7 +30,7 @@ const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, min
 const notch = document.createElement('div'); notch.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-top)'; stage.append(notch);
 function topInset() { const ask = notch.offsetHeight, a = [screen.width, screen.height], full = innerHeight > innerWidth ? Math.max(...a) : Math.min(...a), clear = ask > 0 && full - innerHeight > ask + 40; document.documentElement.style.setProperty('--top', clear ? '0px' : `${ask}px`); return clear ? 0 : ask; }
 // How far down the words at the top reach. He never flies up behind them
-function headroom() { ceil = (topInset() + Math.max(128, $('call').hidden ? 0 : 66 + $('call').offsetHeight)) * cv.width / stage.clientWidth; }
+function headroom() { ceil = (topInset() + Math.max(128, $('call').hidden ? 0 : (school ? 124 : 66) + $('call').offsetHeight, school ? 20 + $('school').offsetHeight : 0)) * cv.width / stage.clientWidth; }
 function resize() {
   const d = Math.min(devicePixelRatio || 1, lite ? 1.25 : 2), W = stage.clientWidth, H = stage.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); scale = Math.min(W / WIDE, H / 1010) * d; cx = cv.width / 2; cy = cv.height * .83; headroom();
   const r = $('figure').getBoundingClientRect(), o = stage.getBoundingClientRect(); if (r.height) { const k = Math.min(scale * 2.6, (r.height - 14) * d / (STAND * 1.12)); pose = { scale: k, cy: (r.bottom - o.top - 10) * d }; } paint(1);
@@ -39,7 +41,7 @@ const all = document.documentElement; // the whole screen, also beside the game 
 all.addEventListener('pointerdown', e => {
   const on = state === 'pause' && e.target.closest('#on'); // the thumb that says go on is already holding
   if (!on && (e.target.closest('button,#sheet,#end,#pick,#pause') || state === 'end' || state === 'pause') || finger) return; sound.unlock();
-  if (on) resume(); if (state === 'start') return pick(); if (state === 'ready') dropIn(); if (state !== 'run') return;
+  if (on) resume(); if (state === 'start') return green() ? learn() : pick(); if (state === 'ready') dropIn(); if (state !== 'run') return;
   try { all.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
 });
 const WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -60,18 +62,18 @@ all.addEventListener('pointerup', lift); all.addEventListener('pointercancel', l
 all.addEventListener('contextmenu', e => { if (e.target !== $('photo')) e.preventDefault(); });
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === ' ' || ARROWS[e.key]) e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape' && !$('sheet').hidden) return $('ready').onclick(); if (e.key === 'Escape' && (state === 'run' || state === 'pause')) return state === 'run' ? pause() : resume();
-  if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') return pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
+  if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') return green() ? learn() : pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
 addEventListener('keyup', e => { if (e.key === ' ' && state === 'run') input.release = true; });
 
-const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'call', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
+const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'call', 'school', 'cue', 'dont', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
 const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
-  music.stop(); state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); const novice = store.tries < 3 && !store.done.stars.length;
-  only('start', 'mute', 'version', ...(novice ? [] : ['top'])); $('how').hidden = !novice; $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
+  music.stop(); state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
+  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 function pick(add = true) {
-  music.stop(); state = 'pick'; finger = null; const t = store.done, who = store.who; $('me').innerHTML = `<span class="pic">${face(look0())}</span><span>${RIDERS[who].name}<small>${count(t, who)}${STAR}</small></span>${news.rider.length ? '<i class="dot"></i>' : ''}`; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
+  music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('me').innerHTML = `<span class="pic">${face(look0())}</span><span>${RIDERS[who].name}<small>${count(t, who)}${STAR}</small></span>${news.rider.length ? '<i class="dot"></i>' : ''}`; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
   $('pipes').innerHTML = pipeList(t, who, store.bests, news.pipe); news.pipe = []; only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
   const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
 }
@@ -88,10 +90,31 @@ function ready() {
   low = Math.max(0, ($('todo').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 12) * cv.width / stage.clientWidth - (cy - 380 * scale * 1.16)); // he must stand clear of the list, also on a short phone
 }
 function tell(n) { $('count').textContent = n; $('count').classList.remove('go'); void $('count').offsetWidth; $('count').classList.add('go'); sound.play('count', { n }); }
+// ---- the tutorial: the same pipe, but the time stops until the thumb does the right thing. See school.js ----
+function learn() {
+  school = new School(store.who); s = school.s; doneNow = []; stars = count(store.done, s.who); was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; near = 0; finger = null; drop = 0; last = 0; input.press = input.release = false; input.swipes = []; state = 'run'; taught = ''; warned = 0; scold = 0; end = 0; $('sheet').hidden = true;
+  only('hud', 'school'); layer('play'); sound.unlock(); music.start(sound.line(), 'sunny'); music.go(); resize(); hud(); headroom();
+}
+function graduate(how) { store.school = how; save(store); sound.play('done'); pick(); }
+let taught = '', warned = 0, scold = 0, end = 0, sign = '';
+const WORDS = { hold: 'Hold', keep: 'Keep holding', lift: 'Lift thumb', up: 'Swipe up', down: 'Swipe down', left: 'Swipe left', right: 'Swipe right', side: 'Swipe sideways' }, TO = { up: [0, -34], down: [0, 34], left: [-34, 0], right: [34, 0], side: [34, 0] };
+// The thumb seen from above, as a dot on the glass: pressed, lifted, or sliding
+function thumb(what) {
+  const dot = '<circle cx="50" cy="50" r="19" fill="#ff5a4d" stroke="#1c1235" stroke-width="5"/>', way = TO[what];
+  if (way) { const [x, y] = way, tip = `M${50 + x * 1.15 + (y ? -10 : -Math.sign(x) * 10)} ${50 + y * 1.15 + (x ? -10 : -Math.sign(y) * 10)}L${50 + x * 1.15} ${50 + y * 1.15}L${50 + x * 1.15 + (y ? 10 : -Math.sign(x) * 10)} ${50 + y * 1.15 + (x ? 10 : -Math.sign(y) * 10)}`; return `<svg viewBox="0 0 100 100"><g transform="translate(${-x * .5} ${-y * .5})"><path d="M50 50L${50 + x * 1.1} ${50 + y * 1.1}${tip}" fill="none" stroke="#1c1235" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><g class="go" style="--x:${x}px;--y:${y}px">${dot}</g></g></svg>`; }
+  return `<svg viewBox="0 0 100 100">${what === 'lift' ? `<circle cx="50" cy="50" r="19" fill="none" stroke="#1c1235" stroke-width="5" stroke-dasharray="7 8"/><g class="off">${dot}</g>` : `<circle class="ring" cx="50" cy="50" r="36" fill="none" stroke="#ff5a4d" stroke-width="6"/>${dot}`}</svg>`;
+}
+function board(dt) {
+  const q = school.step, key = `${school.at} ${school.count} ${school.done}`; if (key !== taught) { const up = taught; taught = key; $('dots').innerHTML = Array.from({ length: LESSONS }, (_, i) => `<i class="${i < q.lesson || school.done ? 'on' : i === q.lesson ? 'now' : ''}"></i>`).join(''); $('say').textContent = school.done ? 'You are ready to ride!' : q.say; $('pips').innerHTML = Array.from({ length: q.goal }, (_, i) => `<i class="${i < school.count || school.done ? 'on' : ''}"></i>`).join(''); if (up) sound.play('unlock'); headroom(); }
+  const c = school.done ? null : school.cue, what = c ? `${c.do === 'side' && c.on ? 'side on' : c.do}` : ''; if (what !== sign) { sign = what; $('cue').innerHTML = c ? thumb(c.do) + `<span>${what === 'side on' ? 'Swipe and hold' : WORDS[c.do]}</span>` : ''; } $('cue').hidden = !c; $('cue').classList.toggle('stop', !!school.stopped);
+  if (school.warned && school.warned !== warned) { warned = school.warned; scold = 1.6; $('dont').textContent = school.warning; $('dont').hidden = true; void $('dont').offsetWidth; sound.play('missed'); } scold -= dt; $('dont').hidden = scold <= 0;
+  if (school.done && !s.air && (end += dt) > 2.4) graduate('done');
+}
 function dropIn() { if (state !== 'ready') return; s.mode = 'run'; state = 'run'; drop = 1; input.press = input.release = false; input.swipes = []; only('hud'); hud(); sound.play('drop'); music.go(); if (finger) input.press = true; }
-const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); $('pause').hidden = false; music.far(true); music.quiet(true); } }, resume = () => { if (state !== 'pause') return; state = 'run'; last = 0; $('pause').hidden = true; music.far(s.mode === 'fall'); music.quiet(false); };
+const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); for (const id of ['left', 'tricks3', 'retry']) $(id).hidden = !!school; $('skipit').hidden = !school; $('pause').hidden = false; music.far(true); music.quiet(true); } }, resume = () => { if (state !== 'pause') return; state = 'run'; last = 0; $('pause').hidden = true; music.far(s.mode === 'fall'); music.quiet(false); };
 // Leaving in the middle: the points are gone, but not the stars, so what they opened must still be shown
 const leave = () => { announce(opened(store.done, s.who, stars), s.who); save(store); };
+$('skipit').onclick = () => graduate('skipped'); $('learn1').onclick = learn; $('learn2').onclick = () => { if (!early()) learn(); };
 $('stop').onclick = pause; $('on').onclick = resume; $('retry').onclick = () => { leave(); ready(); }; $('out').onclick = () => { leave(); home(); };
 addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state === 'pick') home(); else if (state !== 'start') pick(false); }); // the phone's back button pauses, then leaves
 document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
@@ -100,21 +123,22 @@ document.addEventListener('visibilitychange', () => { sound.rest(document.hidden
 
 const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', flip: 'The flip was not finished', spin: 'The spin was not finished', grab: 'Still busy when landing', out: 'That trick needs more speed', tired: 'Held on too long' };
 function react(e) {
-  const at = place(s); sound.play(e.type, e);
+  const at = place(s); sound.play(e.type, e); if (school && e.type === 'land' && s.stats.height) fx.say(`${(lastTop || 0).toFixed(1)} m`, '', '#fff', .9); if (e.type === 'pleased') { glad = time + 1; $('call').classList.add('glad'); }
   if (e.type === 'arm' && e.n > 1) fx.say(e.n > 2 ? 'Triple!' : 'Double!', '', '#ffe14d', .8);
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
-  if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
-  if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(achieve(store.done, s, null)); }
+  if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `${school ? '' : `+${num(e.pts)}`}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
+  if (e.type === 'trick') mission(reached(s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', school ? '' : `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(reached(s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(reached(s, null)); }
   if (e.type === 'hang') { fx.puff(at.x, at.y, 14); joy = 0; } if (e.type === 'trick' && e.id === 'cannonball') { fx.shake = 1; fx.puff(at.x, at.y, 70, 620); }
   if (e.type === 'crash') music.far(true); if (e.type === 'up') music.far(false);
   if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', WHY[e.by], '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'up') { joy = 1.8; fx.puff(at.x, at.y, 14); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
 }
 // ---- missions, and what the crowd asks for ----
+const reached = (s, jump) => school ? [] : achieve(store.done, s, jump); // the tutorial gives no stars
 function mission(list) { if (!list.length) return; doneNow.push(...list); save(store); $('toast').innerHTML = STAR + `<span>${list.at(-1)}</span>`; $('toast').classList.remove('go'); void $('toast').offsetWidth; $('toast').classList.add('go'); sound.play('unlock'); }
-let shown = '';
+let shown = '', lastTop = 0;
 // What they want, in two boxes: what he must swipe before the jump, and what in the air. The box for right now shines, and what is done gets a tick
 function showCall() {
-  const c = s.call; if (!c || state !== 'run' && state !== 'pause') { $('call').hidden = true; if (shown) headroom(); shown = ''; return; }
+  const c = s.call; if (state === 'run' && time < glad) return; $('call').classList.remove('glad'); $('call').classList.toggle('low', !!school); if (!c || state !== 'run' && state !== 'pause') { $('call').hidden = true; if (shown) headroom(); shown = ''; return; }
   const flips = ['', 'Double ', 'Triple '], a = s.air, arm = s.arm || s.flipNext, dir = a ? -a.side : s.dir, side = d => d > 0 ? 'right' : 'left', now = a || s.hang ? 'air' : 'snow', did = id => !!a && (a.did.includes(id) || a.grab?.id === id || a.next === id || a.wait === id);
   const snow = [c.stunt && [TRICKS[s.me[c.stunt]][0], side(c.stunt === 'wall' ? dir : -dir), arm?.dir === c.stunt || (c.stunt === 'wall' ? s.hang : a?.out)], c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir, [arm, a?.flip].some(f => f?.dir === c.flip.dir && f.n >= c.flip.n), c.flip.n]];
   const air = [c.spin && [String(c.spin), 'side', a?.spin?.goal >= c.spin], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down', did(g)])];
@@ -135,7 +159,7 @@ async function finish() {
     + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
   $('trip').innerHTML = road(t, who, s.where, { from: stars, fresh: got.map(g => g.id) });
-  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
+  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('trip').querySelector('.line i'); if (i) i.style.width = `${filled(who, count(t, who))}%`; }));
 }
 function go(o) { if (o.kind === 'rider') { store.who = o.id; news.rider = news.rider.filter(id => id !== o.id); } else mine().where = o.id; save(store); }
@@ -156,7 +180,7 @@ function sheet(kind) {
 }
 function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pause') return; if (state === 'pick') pick(false); else home(); }
 $('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(); else closeSheet(); };
-$('body').onclick = e => travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
+$('body').onclick = e => e.target.closest('#learn3') ? learn() : travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
 $('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders'); $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
 $('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
@@ -164,7 +188,7 @@ const speaker = () => { sound.mute(!!store.muted); $('mute2').textContent = stor
 $('mute').onclick = $('mute2').onclick = () => { store.muted = !store.muted; save(store); sound.unlock(); speaker(); };
 
 const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-function hud() { showCall(); put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
+function hud() { showCall(); $('hud').classList.toggle('learning', !!school); if (school) return; put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
 function paint(u) {
   const q = place(s), me = { x: was.x + (q.x - was.x) * u, y: was.y + (q.y - was.y) * u, a: was.a + (q.a - was.a) * u }, e = near * near * (3 - 2 * near);
   if (drop > 0) { const o = place({ mode: 'ready' }), f = drop * drop * (3 - 2 * drop); for (const id of ['x', 'y', 'a']) me[id] += (o[id] - me[id]) * f; } // tips over the edge
@@ -179,7 +203,7 @@ function frame(now) {
   if (state === 'run') {
     if (gap > .001 && gap < .2) { slow = slow * .985 + (gap > .027 ? .015 : 0); if (slow > .6 && !lite) { lite = true; resize(); } } // a phone that can't keep up gets fewer flakes and softer edges
     drop = Math.max(0, drop - dt / .3); acc += dt;
-    while (acc >= DT && state === 'run') { acc -= DT; was = place(s); step(s, input); input.press = input.release = false; input.swipes = []; depth += DT * SPEED * pace(s); if (s.mode === 'run' || s.mode === 'fall') trail.add(s, depth); if (s.mode === 'run') { if (!s.air && s.tick % 2 === 0 && Math.abs(s.v) > 300) { const g = place(s); fx.puff(g.x, g.y, 1, 90 + Math.abs(s.v) * .12, '#ffffff', -s.v * .16); } } for (const e of [...s.events]) react(e); } hud();
+    while (acc >= DT && state === 'run') { acc -= DT; was = place(s); if (school?.before(input)) { input.press = input.release = false; input.swipes = []; acc = 0; break; } if (s.air) lastTop = s.air.top / METER; step(s, input); school?.after(); input.press = input.release = false; input.swipes = []; depth += DT * SPEED * pace(s); if (s.mode === 'run' || s.mode === 'fall') trail.add(s, depth); if (s.mode === 'run') { if (!s.air && s.tick % 2 === 0 && Math.abs(s.v) > 300) { const g = place(s); fx.puff(g.x, g.y, 1, 90 + Math.abs(s.v) * .12, '#ffffff', -s.v * .16); } } for (const e of [...s.events]) react(e); } hud(); if (school) board(dt);
   }
   fx.step(dt); paint(state === 'run' ? acc / DT : 1);
 }

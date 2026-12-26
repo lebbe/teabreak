@@ -79,7 +79,7 @@ export class Trail { constructor() { this.dots = []; } add(s, depth) { const g =
 /* v: { x, y, scale, cx, cy, w, h }: the point x,y (y down, 0 is the floor) ends up at cx,cy on the canvas
    lite: for phones that can't keep up. still: nothing that blinks or sweeps. noOne: only the place. sharp: a picture to keep, so take the time it takes */
 export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, depth = 0, joy = 0, ceil = 0, grow = 1, lite = false, still = false, noOne = false, sharp = false } = {}) {
-  const where = s.where || 'sunny', t = clamp(s.mode === 'idle' || s.mode === 'ready' ? .06 : s.tick / 3600), C = tone(where, t), wind = C.wind = s.wind || 0, sweep = still ? 0 : time;
+  const where = s.where || 'sunny', t = clamp(s.mode === 'idle' || s.mode === 'ready' || s.free ? .06 : s.tick / 3600), C = tone(where, t), wind = C.wind = s.wind || 0, sweep = still ? 0 : time;
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(v.cx, v.cy); c.scale(v.scale, v.scale); c.translate(-v.x, -v.y); c.lineJoin = c.lineCap = 'round';
   const left = v.x - v.cx / v.scale - 5, right = left + v.w / v.scale + 10, top = v.y - v.cy / v.scale - 5, bottom = top + v.h / v.scale + 10, W = right - left, H = bottom - top;
   const light = () => { c.globalCompositeOperation = 'lighter'; }, plain = () => { c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; };

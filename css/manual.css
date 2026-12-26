@@ -14,3 +14,4 @@
 .man-end{font:400 20px/1.2 "Lilita One",sans-serif;margin:0 8px;text-wrap:balance}
 .man-card .man-times{display:flex;align-items:center;font-size:13px;color:#4b3f6b}.man-times .way{width:17px;height:17px;margin-right:-3px}.man-times b{font:400 16px/1 "Lilita One",sans-serif;color:var(--ink);margin:0 6px 0 8px}
 @media(max-width:359px){.man-pic{width:41%}.man-name{gap:4px}.man-name h4{font-size:18px}.man-name .way{width:22px;height:22px}}
+#learn3{width:100%;background:var(--sun);margin-bottom:14px}

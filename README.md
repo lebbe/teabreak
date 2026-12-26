@@ -29,6 +29,7 @@ npm test
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
 | `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
 | `js/music.js` | One song for each pipe: chords, melody and drums as text, played live |
+| `js/school.js` | The tutorial: what is taught in which order, and when the time stops |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
 

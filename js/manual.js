@@ -71,7 +71,7 @@ const LEAD = { snow: 'Hold, swipe, then let go at the edge.', air: 'Swipe while 
 const BASE = [['Hold', 'Go faster'], ['Let go at the edge', 'Jump. The closer to the edge, the higher'], ['The crowd asks', 'Do it for extra points. Blue is before the jump, yellow is in the air']];
 export function manual(who, look) {
   const list = tricks(who);
-  return `<div class="man"><section><ul class="man-base">${BASE.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul></section>${['snow', 'air'].map(when => `<section><h3>${badge(when)}</h3><p class="man-lead">${LEAD[when]}</p>${when === 'snow' ? key(RIDERS[who]) : ''}${list.filter(q => q.when === when).map(q => card(q, look)).join('')}</section>`).join('')}`
+  return `<div class="man"><button id="learn3">Play the tutorial</button><section><ul class="man-base">${BASE.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul></section>${['snow', 'air'].map(when => `<section><h3>${badge(when)}</h3><p class="man-lead">${LEAD[when]}</p>${when === 'snow' ? key(RIDERS[who]) : ''}${list.filter(q => q.when === when).map(q => card(q, look)).join('')}</section>`).join('')}`
     + '<p class="man-end">Mix flips, spins and grabs in one jump for more points.</p></div>';
 }
 

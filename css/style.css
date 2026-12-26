@@ -14,7 +14,7 @@ h1{font:400 clamp(46px,16vw,78px)/.95 "Lilita One",sans-serif;margin:0;-webkit-t
 #hud b{font:400 38px/1 "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
 #clock{position:absolute;right:16px;top:calc(10px + var(--top))}#clock.low{color:#d3123f}#flow{font:400 22px/1.2 "Lilita One",sans-serif;color:#d3123f}
 #start{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:calc(58px + var(--top)) 14px calc(40px + env(safe-area-inset-bottom))}
-#start h1,#start p,#how{-webkit-text-stroke:5px #fff;paint-order:stroke fill}#start button{pointer-events:auto}
+#start h1,#start p{-webkit-text-stroke:5px #fff;paint-order:stroke fill}#start button{pointer-events:auto}
 #start h1{font-size:clamp(46px,17vw,76px);-webkit-text-stroke-width:9px;max-width:6em}
 .st{width:20px;height:20px;vertical-align:middle}s{text-decoration:none;display:inline-block;filter:grayscale(1);opacity:.35}s.on{filter:none;opacity:1}s .st{width:23px;height:23px;display:block}
 .road{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:380px}
@@ -24,7 +24,6 @@ h1{font:400 clamp(46px,16vw,78px)/.95 "Lilita One",sans-serif;margin:0;-webkit-t
 .node.shut span svg{filter:grayscale(1);opacity:.5}.node.end.shut span svg{filter:brightness(0);opacity:.35}.node.end span{border-radius:16px}
 .node.fresh span{animation:pop .7s 1.2s both}@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.45) rotate(-6deg)}100%{transform:scale(1.08)}}
 #figure{flex:1;width:100%;min-height:110px}
-#how{display:flex;gap:22px;justify-content:center}#how b{display:block;font:400 24px/1.1 "Lilita One",sans-serif}
 #go{font:400 24px/1.2 "Lilita One",sans-serif;margin-top:6px}
 #end{position:absolute;inset:0;background:#33206bf2;color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(12px + var(--top)) 14px calc(32px + env(safe-area-inset-bottom));text-align:center;overflow-y:auto;touch-action:pan-y}
 #end::before,#end::after{content:"";margin:auto}#end>*{flex:none}
@@ -80,3 +79,16 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 
 .way{width:20px;height:20px;flex:none}.moment{width:36px;height:30px;flex:none}
 .when{display:inline-flex;align-items:center;gap:5px;font:800 14px/1.1 Nunito,sans-serif;color:var(--ink);padding:2px 9px 2px 4px;border-radius:10px}.when.snow{background:#bfe8ff}.when.air{background:#ffe98a}
+
+#learn1{min-height:44px;font-size:18px;margin:2px 0 4px}#learn2{width:100%;max-width:380px}
+#hud.learning b,#hud.learning #flow{display:none}#hud.learning #stop{right:8px}
+#school{position:absolute;left:8px;right:66px;top:calc(6px + var(--top));background:#fff;border:3px solid var(--ink);border-radius:16px;padding:7px 12px 8px;pointer-events:none}#say{font:400 21px/1.12 "Lilita One",sans-serif;text-wrap:balance;margin:5px 0 6px}
+#dots{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}#dots i{height:6px;border-radius:3px;background:#d9d3ea}#dots .on{background:var(--ink)}#dots .now{background:#ffb52e}
+#pips{display:flex;gap:6px;min-height:22px}#pips i{width:22px;height:22px;border-radius:50%;border:3px solid var(--ink);background:#fff}#pips .on{background:#35c46a}#pips .on:last-of-type,#pips .on{animation:pip .35s}@keyframes pip{50%{transform:scale(1.5)}}
+#cue{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:84px;padding:0 20px 0 8px;border:3px solid var(--ink);border-radius:42px;background:#ffffffe0;pointer-events:none;font:400 27px/1 "Lilita One",sans-serif;white-space:nowrap}#cue svg{width:76px;height:76px}#cue.stop{background:var(--sun);animation:beat .7s infinite}@keyframes beat{50%{transform:translateX(-50%) scale(1.07)}}
+#cue .ring{animation:ring 1s infinite;transform-origin:50px 50px}@keyframes ring{from{transform:scale(.6);opacity:1}to{transform:scale(1.25);opacity:0}}#cue .off{animation:off 1s infinite;transform-origin:50px 50px}@keyframes off{0%,25%{transform:scale(1);opacity:1}60%,100%{transform:scale(1.5);opacity:0}}#cue .go{animation:slide 1s infinite}@keyframes slide{0%,15%{transform:translate(0,0)}65%,100%{transform:translate(var(--x),var(--y))}}
+#dont{position:absolute;left:50%;top:44%;width:max-content;max-width:calc(100% - 32px);background:#c40f3b;color:#fff;border:3px solid var(--ink);border-radius:18px;padding:12px 20px;font:400 28px/1.1 "Lilita One",sans-serif;text-align:center;text-wrap:balance;pointer-events:none;transform:translate(-50%,-50%);animation:dont .4s}@keyframes dont{25%{transform:translate(calc(-50% - 9px),-50%)}50%{transform:translate(calc(-50% + 9px),-50%)}75%{transform:translate(calc(-50% - 5px),-50%)}}
+#school:not([hidden])~#toast{display:none}#call.low{top:calc(116px + var(--top))}#call.glad,#call.glad::after{background:#7fe39f}
+@media(prefers-reduced-motion:reduce){#cue,#cue *,#dont,#pips .on{animation:none!important}#cue .go{transform:translate(var(--x),var(--y))}}
+#skipit{grid-column:1/-1}@media(max-height:680px){#cue{height:58px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:22px;border-radius:30px;padding:0 16px 0 6px}#cue svg{width:54px;height:54px}}
+#end:has(#learn2:not([hidden])) #snap{height:33%}
