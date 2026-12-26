@@ -129,7 +129,8 @@ export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, d
   const flakes = lite ? .5 : 1; drift(0, FAR, Math.round((where === 'storm' ? 34 : 18) * flakes), 1);
 
   // the right moment: the edge he is on his way to lights up when it is time to let go
-  if (s.mode === 'run' && !s.air && !s.hang && where !== 'night') { const e = toEdge(s), side = Math.sign(s.v); if (e < .42 && reaches(s)) { const now = e < FLIP_WINDOW * s.pipe.win, r = now ? 20 : 12 + e * 40; if (now) { light(); glow(c, side * WALL, -LIP, 110, 110, '#ffe14d', .9); plain(); } c.globalAlpha = now ? 1 : clamp((.42 - e) * 5); oval(c, side * (WALL + 2), -LIP, r, r, now ? '#ffe14d' : '#ffffff', 5); c.globalAlpha = 1; } }
+  if (s.free && s.mode === 'run' && !s.air && !s.hang) { // where to let go. Only in the tutorial: after that the red edge is enough
+    const e = toEdge(s), side = Math.sign(s.v); if (e < .42 && reaches(s)) { const now = e < FLIP_WINDOW * s.pipe.win, r = now ? 20 : 12 + e * 40; if (now) { light(); glow(c, side * WALL, -LIP, 110, 110, '#ffe14d', .9); plain(); } c.globalAlpha = now ? 1 : clamp((.42 - e) * 5); oval(c, side * (WALL + 2), -LIP, r, r, now ? '#ffe14d' : '#ffffff', 5); c.globalAlpha = 1; } }
   if (!noOne) {
     // two spotlights never let go of him, so he is always the brightest thing here
     const wx = me.x + Math.sin(me.a * RAD) * 60, wy = me.y - Math.cos(me.a * RAD) * 60, on = s.mode !== 'ready';

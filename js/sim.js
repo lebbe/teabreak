@@ -24,7 +24,7 @@ export const PIPES = {
   sunny: { name: 'Sunny pipe', what: 'Where it all starts', push: 1, win: 1, tol: 1, pts: 1 },
   ice: { name: 'Ice pipe', what: 'Faster, but less room for mistakes', push: 1.14, win: .65, tol: .6, pts: 1.4 },
   storm: { name: 'Storm pipe', what: 'Spin with the wind. It turns', push: 1, win: 1, tol: 1, pts: 1.2, wind: true },
-  night: { name: 'Night pipe', what: 'Nothing tells you when to let go', push: 1, win: 1, tol: 1, pts: 1.2, dark: true }
+  night: { name: 'Night pipe', what: 'Neon lights after dark', push: 1, win: 1, tol: 1, pts: 1.2, dark: true }
 };
 export function ground(p) { // where on the U: x, height, and how steep
   const a = Math.abs(p), k = Math.sign(p) || 1; if (a <= FLAT) return { x: p, y: 0, a: 0 };
