@@ -73,7 +73,7 @@ function home() {
   only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 function pick(add = true) {
-  music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('me').innerHTML = `<span class="pic">${face(look0())}</span><span>${RIDERS[who].name}<small>${count(t, who)}${STAR}</small></span>${news.rider.length ? '<i class="dot"></i>' : ''}`; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
+  music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
   $('pipes').innerHTML = pipeList(t, who, store.bests, news.pipe); news.pipe = []; only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
   const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
 }
@@ -181,7 +181,7 @@ function sheet(kind) {
 function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pause') return; if (state === 'pick') pick(false); else home(); }
 $('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(); else closeSheet(); };
 $('body').onclick = e => e.target.closest('#learn3') ? learn() : travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
-$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders'); $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
+$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('home').onclick = home; $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
 $('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
 const speaker = () => { sound.mute(!!store.muted); $('mute2').textContent = store.muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
