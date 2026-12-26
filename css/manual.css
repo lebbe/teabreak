@@ -1,6 +1,7 @@
 /* The trick manual, inside #sheet. Colours and type as in style.css */
 .man{max-width:380px;margin:0 auto;text-align:center}.man section{margin-bottom:22px}
 .man h3{margin:0}.man h3 .when{font:400 22px/1.2 "Lilita One",sans-serif;border:3px solid var(--ink);border-radius:14px;padding:5px 14px 5px 8px;gap:8px}
+.man-base{list-style:none;margin:0;padding:10px 14px;background:#fff;border:3px solid var(--ink);border-radius:16px;text-align:left;font-size:15px;line-height:1.25;display:grid;gap:8px}.man-base b{display:block;font:400 19px/1.15 "Lilita One",sans-serif}
 .man-lead{margin:6px 0 10px;font-size:15px}
 .man-key{margin:0 0 10px;background:#bfe3fa;border:3px solid var(--ink);border-radius:16px;padding:6px 6px 8px}.man-key svg{display:block;width:100%}
 .man-key text{font:400 17px "Lilita One",sans-serif;fill:var(--ink);stroke:#fff;stroke-width:4px;paint-order:stroke}.man-key figcaption{font-size:14px;line-height:1.25;margin-top:4px}

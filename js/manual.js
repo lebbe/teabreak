@@ -68,9 +68,10 @@ const card = (q, look) => `<article class="man-card"><div class="man-pic" data-t
   + `<p>${q.how}</p>${q.times ? q.times.map(([n, what, pts]) => `<p class="man-times">${arrow(q.way).repeat(n)}<b>${what[0].toUpperCase() + what.slice(1)}</b>${pts.toLocaleString('en-US')}</p>`).join('') : ''}${q.more ? `<p class="man-more">${q.more[0].toUpperCase() + q.more.slice(1)}</p>` : ''}</div></article>`;
 const LEAD = { snow: 'Hold, swipe, then let go at the edge.', air: 'Swipe while you fly. Finish before you land.' };
 
+const BASE = [['Hold', 'Go faster'], ['Let go at the edge', 'Jump. The closer to the edge, the higher'], ['The crowd asks', 'Do it for extra points. Blue is before the jump, yellow is in the air']];
 export function manual(who, look) {
   const list = tricks(who);
-  return `<div class="man">${['snow', 'air'].map(when => `<section><h3>${badge(when)}</h3><p class="man-lead">${LEAD[when]}</p>${when === 'snow' ? key(RIDERS[who]) : ''}${list.filter(q => q.when === when).map(q => card(q, look)).join('')}</section>`).join('')}`
+  return `<div class="man"><section><ul class="man-base">${BASE.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul></section>${['snow', 'air'].map(when => `<section><h3>${badge(when)}</h3><p class="man-lead">${LEAD[when]}</p>${when === 'snow' ? key(RIDERS[who]) : ''}${list.filter(q => q.when === when).map(q => card(q, look)).join('')}</section>`).join('')}`
     + '<p class="man-end">Mix flips, spins and grabs in one jump for more points.</p></div>';
 }
 
