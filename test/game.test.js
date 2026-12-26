@@ -27,6 +27,13 @@ test('whoever falls gets up again at the lowest speed, and rides on', () => {
     while (s.mode !== 'over') { const t = toEdge(s), i = { swipes: [] }; if (!s.held && t > .3 && !s.air) i.press = true; if (s.held && t < .03) i.release = true; if (s.tick > at && foul()) i.swipes.push('left'); step(s, i); for (const e of s.events) { if (e.type === 'crash') { n++; first = s.tick; assert.equal(s.flow, 0); } if (e.type === 'up') up++; if (e.type === 'launch' && first && first > 0) { assert.ok(s.tick - first < 200, `${s.tick - first}`); assert.ok(e.vz < 600, `${e.vz}`); first = -1; } } assert.ok(s.tick < 3600 + 260); prev = s.mode; }
     assert.equal(s.stats.falls, n); assert.equal(up, n); assert.equal(s.by, ''); if (at < 3000) { assert.equal(n, 1); assert.equal(first, -1, 'jumps again'); } }
 });
+test('finishing without a fall gives a star, one fall anywhere does not', () => {
+  const NAME = 'Finish without a fall';
+  for (const who in RIDERS) for (const where of ['ice', 'night']) for (const at of [0, 300, 1800, 3300, 3480]) { // 0: no fall. 3480: the bell rings around the fall
+    const t = empty(), i = missions(who, where).findIndex(m => m[0] === NAME), s = create(who, where); let early = false; assert.ok(i >= 0);
+    while (s.mode !== 'over') { const e = toEdge(s), q = { swipes: [] }; if (!s.held && e > .3 && !s.air) q.press = true; if (s.held && e < .02) q.release = true; if (at && s.tick > at && s.air && !s.stats.falls && !s.air.spin && s.air.T - s.air.t < .3) q.swipes.push('left'); step(s, q); for (const e of s.events) if (/trick|pleased|crash|done/.test(e.type)) { check(t, s, e.jump || null); if (e.type !== 'done' && did(t, who, where, i)) early = true; } }
+    assert.equal(s.stats.falls, at ? 1 : 0, `${who} ${where} ${at}`); assert.equal(did(t, who, where, i), !at, `${who} ${where} ${at}`); assert.ok(!early); }
+});
 test('the rules never use chance or the clock', () => assert.ok(!/Math\.random|Date\b|performance/.test(read('js/sim.js').replace(/\/\/.*/g, ''))));
 test('version is the same in both places', () => assert.equal(JSON.parse(read('package.json')).version, VERSION));
 test('every rider in every outfit draws in every pose', () => { for (const who in RIDERS) for (const o in OUTFITS) for (const q of [...Object.values(POSES), ...Object.values(POSES).map(mirror), mix(POSES.air, POSES.crash, .5), ...[45, 90, 135, 180, 270].map(turn => ({ ...POSES.spin, turn }))]) assert.ok(!/NaN|undefined|Infinity/.test(svg(q, { look: dress(who, o) }))); });

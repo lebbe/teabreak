@@ -18,7 +18,7 @@ export function missions(who, where) {
       tank ? ['Land a double flip', (s, j) => j?.flip?.n >= 2] : ['Land a frontflip with a 720', (s, j) => j?.flip?.dir === 'up' && j.spin >= 720]
     ],
     ice: [
-      ['Ride a whole minute without falling', ended],
+      ['Finish without a fall', ended],
       [`Land ${D} in a frontflip`, (s, j) => has(j, down) && j.flip?.dir === 'up'],
       ['Make 3 perfect jumps in a row', s => s.stats.perfectRow >= 3],
       [who === 'gerd' ? 'Land a Tea Break 720' : `Land ${U} in a 720`, (s, j) => has(j, up) && j.spin >= 720],
@@ -32,7 +32,7 @@ export function missions(who, where) {
       tank ? ['Land a double flip with a 720', (s, j) => j?.flip?.n >= 2 && j.spin >= 720] : who === 'yeti' ? [`Land ${D} in a 1080`, (s, j) => has(j, down) && j.spin >= 1080] : ['Land a 1440', (s, j) => j?.spin >= 1440]
     ],
     night: [
-      ['Ride a whole minute without falling', ended],
+      ['Finish without a fall', ended],
       ['Land 6 flips in one run', s => s.stats.flips >= 6],
       ['Make 4 perfect jumps in a row', s => s.stats.perfectRow >= 4],
       { billie: ['Land a backflip with a 1080', (s, j) => j?.flip?.dir === 'down' && j.spin >= 1080], tank: ['Land a triple flip', (s, j) => j?.flip?.n >= 3], gerd: ['Land a 1440', (s, j) => j?.spin >= 1440], yeti: ['Fly 13 m above the edge', (s, j) => j?.top >= 13] }[who],
