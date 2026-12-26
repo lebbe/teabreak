@@ -35,8 +35,9 @@ function resize() {
 
 // ---- one thumb: hold to crouch, let go to stand up or jump, swipe for tricks ----
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('button,#sheet,#end,#pick') || state === 'end' || finger) return; sound.unlock();
-  if (state === 'pause') resume(); if (state === 'start') return pick(); if (state === 'ready') dropIn(); if (state !== 'run') return;
+  const on = state === 'pause' && e.target.closest('#on'); // the thumb that says go on is already holding
+  if (!on && (e.target.closest('button,#sheet,#end,#pick,#pause') || state === 'end' || state === 'pause') || finger) return; sound.unlock();
+  if (on) resume(); if (state === 'start') return pick(); if (state === 'ready') dropIn(); if (state !== 'run') return;
   try { stage.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
 });
 const WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -56,8 +57,8 @@ const lift = e => { if (e.pointerId !== finger?.id) return; if (state === 'run')
 stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
 stage.addEventListener('contextmenu', e => { if (e.target !== $('photo')) e.preventDefault(); });
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === ' ' || ARROWS[e.key]) e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape' && !$('sheet').hidden) return $('ready').onclick();
-  if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') return pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') resume(); input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
+addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === ' ' || ARROWS[e.key]) e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape' && !$('sheet').hidden) return $('ready').onclick(); if (e.key === 'Escape' && (state === 'run' || state === 'pause')) return state === 'run' ? pause() : resume();
+  if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') return pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
 addEventListener('keyup', e => { if (e.key === ' ' && state === 'run') input.release = true; });
 
 const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'call', 'hint', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
@@ -80,23 +81,29 @@ function preview(q) {
   q.getContext('2d').drawImage(g, 0, 0); q.classList.add('on');
 }
 function ready() {
-  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
+  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; told = false; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
   $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; tell(4);
   low = Math.max(0, ($('todo').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 12) * cv.width / stage.clientWidth - (cy - 380 * scale * 1.16)); // he must stand clear of the list, also on a short phone
 }
 function tell(n) { $('count').textContent = n; $('count').classList.remove('go'); void $('count').offsetWidth; $('count').classList.add('go'); sound.play('count', { n }); }
 function dropIn() { if (state !== 'ready') return; s.mode = 'run'; state = 'run'; drop = 1; input.press = input.release = false; input.swipes = []; only('hud'); hud(); teach(); sound.play('drop'); if (finger) input.press = true; }
-const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); $('pause').hidden = false; } }, resume = () => { state = 'run'; last = 0; $('pause').hidden = true; };
+const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); $('pause').hidden = false; } }, resume = () => { if (state !== 'pause') return; state = 'run'; last = 0; $('pause').hidden = true; };
+// Leaving in the middle: the points are gone, but not the stars, so what they opened must still be shown
+const leave = () => { announce(opened(store.done, s.who, stars), s.who); save(store); };
+$('stop').onclick = pause; $('on').onclick = resume; $('retry').onclick = () => { leave(); ready(); }; $('out').onclick = () => { leave(); home(); };
 addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state === 'pick') home(); else if (state !== 'start') pick(false); }); // the phone's back button pauses, then leaves
 document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
 
 // ---- learning by doing: one thing at a time, and each only until it has been done ----
+let told = false; // once in each run
 const HINTS = [['Hold to go faster', () => s.held && s.tick > 40], ['Let go at the edge', e => e?.type === 'pop'], ['Swipe sideways in the air', e => e?.type === 'spin'], ['Swipe up or down in the air', e => e?.type === 'grab'], ['Hold, swipe down, let go at the edge', e => e?.type === 'flip'], ['Swipe sideways and hold to spin on. Let go in time', e => e?.type === 'trick' && e.jump.spin >= 720], ['Do what the crowd asks', e => e?.type === 'pleased'], ['Hold, swipe towards the wall, let go at the edge', e => e?.type === 'hang'], ['Hold, swipe away from the wall, let go at the edge', e => e?.type === 'trick' && e.jump.stunt === 'out']];
-function teach(e) { const h = HINTS[store.hint]; if (h && h[1](e)) { store.hint++; save(store); } const n = HINTS[store.hint]; $('hint').hidden = !n || state !== 'run'; if (n && $('hint').textContent !== n[0]) $('hint').textContent = n[0]; }
+function teach(e) { const h = HINTS[store.hint]; if (h && h[1](e)) { store.hint++; save(store); } if (e?.type === 'trick' && e.jump.flip?.n > 1 && !store.twice) { store.twice = true; save(store); } const n = HINTS[store.hint] || (s.me.flips > 1 && !store.twice && ['Hold, swipe down twice: double backflip']); $('hint').hidden = !n || state !== 'run'; if (n && $('hint').textContent !== n[0]) $('hint').textContent = n[0]; }
 
 const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', flip: 'The flip was not finished', spin: 'The spin was not finished', grab: 'Still busy when landing', out: 'That trick needs more speed', tired: 'Held on too long' };
 function react(e) {
   const at = place(s); sound.play(e.type, e); teach(e);
+  if (e.type === 'arm' && e.n > 1) fx.say(e.n > 2 ? 'Triple!' : 'Double!', '', '#ffe14d', .8);
+  if (e.type === 'most' && !told) { told = true; fx.say(e.n > 1 ? 'Three is the most!' : `One flip at a time for ${s.me.name}`, '', '#fff', 1.1); }
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
   if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(achieve(store.done, s, null)); }
@@ -110,16 +117,17 @@ let shown = '';
 function showCall() {
   const c = s.call; if (!c || state !== 'run' && state !== 'pause') { $('call').hidden = true; if (shown) headroom(); shown = ''; return; }
   const flips = ['', 'Double ', 'Triple '], a = s.air, arm = s.arm || s.flipNext, dir = a ? -a.side : s.dir, side = d => d > 0 ? 'right' : 'left', now = a || s.hang ? 'air' : 'snow', did = id => !!a && (a.did.includes(id) || a.grab?.id === id || a.next === id || a.wait === id);
-  const snow = [c.stunt && [TRICKS[s.me[c.stunt]][0], side(c.stunt === 'wall' ? dir : -dir), arm?.dir === c.stunt || (c.stunt === 'wall' ? s.hang : a?.out)], c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir, [arm, a?.flip].some(f => f?.dir === c.flip.dir && f.n >= c.flip.n)]];
+  const snow = [c.stunt && [TRICKS[s.me[c.stunt]][0], side(c.stunt === 'wall' ? dir : -dir), arm?.dir === c.stunt || (c.stunt === 'wall' ? s.hang : a?.out)], c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir, [arm, a?.flip].some(f => f?.dir === c.flip.dir && f.n >= c.flip.n), c.flip.n]];
   const air = [c.spin && [String(c.spin), 'side', a?.spin?.goal >= c.spin], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down', did(g)])];
-  const box = (when, list) => { list = list.filter(Boolean); return list.length ? `<div class="box ${when}${when === now ? ' now' : ''}">${badge(when)}${list.map(([t, d, ok]) => `<span class="it${ok ? ' ok' : ''}">${t[0].toUpperCase() + t.slice(1)}${ok ? TICK : arrow(d)}</span>`).join('')}</div>` : ''; };
+  const box = (when, list) => { list = list.filter(Boolean); return list.length ? `<div class="box ${when}${when === now ? ' now' : ''}">${badge(when)}${list.map(([t, d, ok, n = 1]) => `<span class="it${ok ? ' ok' : ''}">${t[0].toUpperCase() + t.slice(1)}${ok ? TICK : arrow(d).repeat(n)}</span>`).join('')}</div>` : ''; };
   const html = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div class="boxes">${box('snow', snow)}${box('air', air)}</div>`; $('call').hidden = false; if (html === shown) return; shown = html; $('call').innerHTML = html; $('call').classList.toggle('last', c.left < 2); headroom();
 }
 const TICK = '<svg class="way" viewBox="-13 -13 26 26" fill="none" stroke="#168a4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-8 1L-2 7L9 -7"/></svg>';
 // ---- after a run: what came of it, how far it brought him, and one big button for what comes next ----
+function announce(got, who) { for (const g of got) if (g.kind === 'pipe') news.pipe.push(g.id); else if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`); }
 async function finish() {
   state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars), on = onward(t, who, s.where, got); if (best) store.bests[s.where] = s.score;
-  for (const g of got) if (g.kind === 'pipe') news.pipe.push(g.id); else if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`);
+  announce(got, who);
   if (on?.fresh) go(on); save(store); // the new place is the next stop, also if the game is closed now
   const c = await picture(s, { look: look(), depth, trail, where: s.where === 'sunny' ? '' : s.pipe.name }); if (s !== run || state !== 'over') return; shot = c; show($('photo'), c); $('photo').alt = `${num(s.score)} points. Can you beat me?`;
   $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
@@ -147,10 +155,10 @@ function sheet(kind) {
   $('reset').hidden = kind !== 'riders'; if ($('sheet').hidden) { $('sheet').hidden = false; $('sheet').scrollTop = 0; layer('sheet'); }
   if (kind === 'tricks') still = move($('body'), who, look0());
 }
-function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pick') pick(false); else home(); }
+function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pause') return; if (state === 'pick') pick(false); else home(); }
 $('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(); else closeSheet(); };
 $('body').onclick = e => travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
-$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders'); $('tricks').onclick = $('tricks2').onclick = () => sheet('tricks');
+$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders'); $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
 $('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
 const speaker = () => { sound.mute(!!store.muted); $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };

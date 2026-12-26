@@ -6,6 +6,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 
 - **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
 - **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
+- Tank can **swipe the same way twice or three times before the jump** for a double or a triple flip.
 - A run is one minute. Whoever falls gets up again, but has lost time, speed and the row of good landings.
 - **Hold and swipe sideways before the jump**: towards the wall he stays on the edge, away from it he throws himself out. Every rider has his own version, and the game has a manual.
 - The crowd asks for tricks. Doing them gives points.

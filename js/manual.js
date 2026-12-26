@@ -9,8 +9,8 @@ const name = id => TRICKS[id][0], points = id => TRICKS[id][1];
 export function tricks(who) {
   const r = RIDERS[who], most = MANY[r.flips - 1];
   const flip = (way, title) => ({ id: title.toLowerCase(), name: title, when: 'snow', way, pts: FLIP[0],
-    how: r.flips > 1 ? `Swipe ${way}. Again for ${r.flips > 2 ? 'a double or triple' : 'a double'}.` : `Swipe ${way}, then let go at the edge.`,
-    ...most && { more: MANY.slice(1, r.flips).map((n, i) => `${n} ${FLIP[i + 1].toLocaleString('en-US')}`).join(', ') } });
+    how: r.flips > 1 ? `Swipe ${way}. Go back and swipe again to flip twice.` : `Swipe ${way}, then let go at the edge.`,
+    ...most ? { times: MANY.slice(1, r.flips).map((n, i) => [i + 2, n, FLIP[i + 1]]) } : { more: 'one flip in each jump' } });
   const grab = way => { const id = r[way]; return { id, name: name(id), when: 'air', way, pts: points(id), how: id === 'tea' ? 'Swipe up. Add a 720 spin for a Tea Break 720!' : `Swipe ${way} while you fly.` }; };
   return [
     flip('up', 'Frontflip'), flip('down', 'Backflip'),
@@ -65,7 +65,7 @@ function key(r) {
 }
 const card = (q, look) => `<article class="man-card"><div class="man-pic" data-trick="${q.id}">${picture(q.id, look)}</div><div class="man-text">`
   + `<div class="man-name">${sign(q.way)}<h4>${q.name}</h4></div><small>${q.pts.toLocaleString('en-US')}${q.way === 'side' ? '+' : ''} points</small>`
-  + `<p>${q.how}</p>${q.more ? `<p class="man-more">${q.more[0].toUpperCase() + q.more.slice(1)}</p>` : ''}</div></article>`;
+  + `<p>${q.how}</p>${q.times ? q.times.map(([n, what, pts]) => `<p class="man-times">${arrow(q.way).repeat(n)}<b>${what[0].toUpperCase() + what.slice(1)}</b>${pts.toLocaleString('en-US')}</p>`).join('') : ''}${q.more ? `<p class="man-more">${q.more[0].toUpperCase() + q.more.slice(1)}</p>` : ''}</div></article>`;
 const LEAD = { snow: 'Hold, swipe, then let go at the edge.', air: 'Swipe while you fly. Finish before you land.' };
 
 export function manual(who, look) {

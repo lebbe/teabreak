@@ -64,7 +64,7 @@ export function swipe(s, way) { // up, down, left, right
   if (side && a && s.arm) { startFlip(s, s.arm); s.arm = null; }
   if (!a || s.arm) { // on the snow (or still holding a wound-up flip): wind up. The same way again: a double or a triple, for those who can. Sideways: towards the wall he rides to, or away from it
     if (!s.held) return; if (side) { s.arm = { dir: side === s.dir ? 'wall' : 'out', n: 1 }; say(s, 'arm'); return; }
-    const n = s.arm?.dir === way ? Math.min(s.me.flips, s.arm.n + 1) : 1; s.arm = { dir: way, n }; say(s, 'arm'); return;
+    const n = s.arm?.dir === way ? Math.min(s.me.flips, s.arm.n + 1) : 1; if (n === s.arm?.n && s.arm.dir === way) { say(s, 'most', { n }); return; } s.arm = { dir: way, n }; say(s, 'arm', { n }); return;
   }
   if (a.out && a.out.done < a.out.goal) { if (!side) a.wait = s.me[way]; return; } // busy. A grab waits for its turn
   if (side) { const d = way === 'right' ? 1 : -1; if (!a.spin) a.spin = { dir: d, done: 0, goal: 360, on: s.held }; else if (a.spin.dir === d && a.spin.goal < 1800) { if (a.spin.on) return; a.spin.goal += 360; a.spin.on = s.held; } else return; say(s, 'spin'); return; }
