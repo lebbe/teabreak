@@ -34,14 +34,15 @@ function resize() {
 }
 
 // ---- one thumb: hold to crouch, let go to stand up or jump, swipe for tricks ----
-stage.addEventListener('pointerdown', e => {
+const all = document.documentElement; // the whole screen, also beside the game on a tablet
+all.addEventListener('pointerdown', e => {
   const on = state === 'pause' && e.target.closest('#on'); // the thumb that says go on is already holding
   if (!on && (e.target.closest('button,#sheet,#end,#pick,#pause') || state === 'end' || state === 'pause') || finger) return; sound.unlock();
   if (on) resume(); if (state === 'start') return pick(); if (state === 'ready') dropIn(); if (state !== 'run') return;
-  try { stage.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
+  try { all.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
 });
 const WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
-stage.addEventListener('pointermove', e => { if (e.pointerId !== finger?.id) return; const now = performance.now(), path = finger.path; if (now - finger.last > 110) { finger.way = ''; path.length = 0; path.push({ x: finger.x, y: finger.y, t: now }); } finger.last = now; finger.x = e.clientX; finger.y = e.clientY;
+all.addEventListener('pointermove', e => { if (e.pointerId !== finger?.id) return; const now = performance.now(), path = finger.path; if (now - finger.last > 110) { finger.way = ''; path.length = 0; path.push({ x: finger.x, y: finger.y, t: now }); } finger.last = now; finger.x = e.clientX; finger.y = e.clientY;
   path.push({ x: e.clientX, y: e.clientY, t: now }); while (path.length > 1 && now - path[0].t > QUICK) path.shift(); // a thumb that rests and slides slowly is not swiping
   if (finger.way) { // has the thumb turned? Then the next swipe is measured from where it turns again
     const back = finger.way === 'back', [dx, dy] = WAY[back ? finger.was : finger.way], at = e.clientX * dx + e.clientY * dy, gone = finger.far - at;
@@ -54,8 +55,8 @@ stage.addEventListener('pointermove', e => { if (e.pointerId !== finger?.id) ret
   if (finger.way === 'back' && way === BACK[finger.was]) return;
   input.swipes.push(way); finger.way = way; finger.far = e.clientX * WAY[way][0] + e.clientY * WAY[way][1]; });
 const lift = e => { if (e.pointerId !== finger?.id) return; if (state === 'run') input.release = true; finger = null; };
-stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
-stage.addEventListener('contextmenu', e => { if (e.target !== $('photo')) e.preventDefault(); });
+all.addEventListener('pointerup', lift); all.addEventListener('pointercancel', lift);
+all.addEventListener('contextmenu', e => { if (e.target !== $('photo')) e.preventDefault(); });
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === ' ' || ARROWS[e.key]) e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape' && !$('sheet').hidden) return $('ready').onclick(); if (e.key === 'Escape' && (state === 'run' || state === 'pause')) return state === 'run' ? pause() : resume();
   if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') return pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
