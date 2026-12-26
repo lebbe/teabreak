@@ -1,0 +1,14 @@
+/* The trick manual, inside #sheet. Colours and type as in style.css */
+.man{max-width:380px;margin:0 auto;text-align:center}.man section{margin-bottom:22px}
+.man h3{margin:0}.man h3 .when{font:400 22px/1.2 "Lilita One",sans-serif;border:3px solid var(--ink);border-radius:14px;padding:5px 14px 5px 8px;gap:8px}
+.man-lead{margin:6px 0 10px;font-size:15px}
+.man-key{margin:0 0 10px;background:#bfe3fa;border:3px solid var(--ink);border-radius:16px;padding:6px 6px 8px}.man-key svg{display:block;width:100%}
+.man-key text{font:400 17px "Lilita One",sans-serif;fill:var(--ink);stroke:#fff;stroke-width:4px;paint-order:stroke}.man-key figcaption{font-size:14px;line-height:1.25;margin-top:4px}
+.man-card{display:flex;align-items:stretch;background:#fff;border:3px solid var(--ink);border-radius:16px;overflow:hidden;margin-bottom:10px;text-align:left}
+.man-pic{flex:none;width:47%;min-height:136px;background:#8fd4f6;border-right:3px solid var(--ink)}.man-pic svg{display:block;width:100%;height:100%}
+.man-text{flex:1;min-width:0;padding:9px 8px 9px 10px;align-self:center}.man-text small{display:block;font-size:13px;color:#4b3f6b}
+.man-name{display:flex;align-items:center;gap:6px}.man-name .way{width:25px;height:25px}.man-name h4{margin:0;font:400 21px/1 "Lilita One",sans-serif}
+.man-wall{display:flex;align-items:center;flex:none}.man-wall i{width:7px;height:28px;border-radius:3px;background:#fff;border:2.5px solid var(--ink);margin-left:1px}
+.man-card p{margin:3px 0 0;font-size:14.500px;line-height:1.25;text-wrap:pretty}.man-card .man-more{font-size:13px;color:#4b3f6b}
+.man-end{font:400 20px/1.2 "Lilita One",sans-serif;margin:0 8px;text-wrap:balance}
+@media(max-width:359px){.man-pic{width:41%}.man-name{gap:4px}.man-name h4{font-size:18px}.man-name .way{width:22px;height:22px}}

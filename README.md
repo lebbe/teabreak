@@ -7,6 +7,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 - **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
 - **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
 - A run is one minute. Whoever falls gets up again, but has lost time, speed and the row of good landings.
+- **Hold and swipe sideways before the jump**: towards the wall he stays on the edge, away from it he throws himself out. Every rider has his own version, and the game has a manual.
 - The crowd asks for tricks. Doing them gives points.
 - Pick a pipe. Missions there give stars, and stars open the next pipe, clothes, and the next rider. They never give points.
 
@@ -25,6 +26,7 @@ npm test
 | `js/crowd.js` | The people along the pipe, and how they react |
 | `js/people.js` | Makes the people: chances for age, sex, hair, clothes and the rest. Every run has its own town |
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
+| `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
 

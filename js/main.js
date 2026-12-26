@@ -1,10 +1,12 @@
 import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES } from './sim.js';
-import { drawScene, place, pace, Effects, Trail, STAND, SPEED } from './scene.js';
+import { drawScene, place, pace, raised, Effects, Trail, STAND, SPEED } from './scene.js';
 import { LOOKS, OUTFITS, dress } from './figure.js';
 import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE } from './unlocks.js';
 import { STAR, POWER, road, filled, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
 import { load, save, RULES } from './store.js';
 import { picture, show, share, holdTip, text, fonts } from './share.js';
+import { arrow, badge } from './signs.js';
+import { manual, play as move } from './manual.js';
 import { VERSION, newer, update } from './version.js';
 import * as sound from './sound.js';
 
@@ -24,8 +26,10 @@ const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, min
 // Some browsers ask us to stay clear of the clock although their own address bar already keeps us below it. Then the inset counts twice.
 const notch = document.createElement('div'); notch.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-top)'; stage.append(notch);
 function topInset() { const ask = notch.offsetHeight, a = [screen.width, screen.height], full = innerHeight > innerWidth ? Math.max(...a) : Math.min(...a), clear = ask > 0 && full - innerHeight > ask + 40; document.documentElement.style.setProperty('--top', clear ? '0px' : `${ask}px`); return clear ? 0 : ask; }
+// How far down the words at the top reach. He never flies up behind them
+function headroom() { ceil = (topInset() + Math.max(128, $('call').hidden ? 0 : 66 + $('call').offsetHeight)) * cv.width / stage.clientWidth; }
 function resize() {
-  const d = Math.min(devicePixelRatio || 1, lite ? 1.25 : 2), W = stage.clientWidth, H = stage.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); scale = Math.min(W / WIDE, H / 1010) * d; cx = cv.width / 2; cy = cv.height * .83; ceil = (topInset() + 128) * d;
+  const d = Math.min(devicePixelRatio || 1, lite ? 1.25 : 2), W = stage.clientWidth, H = stage.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); scale = Math.min(W / WIDE, H / 1010) * d; cx = cv.width / 2; cy = cv.height * .83; headroom();
   const r = $('figure').getBoundingClientRect(), o = stage.getBoundingClientRect(); if (r.height) { const k = Math.min(scale * 2.6, (r.height - 14) * d / (STAND * 1.12)); pose = { scale: k, cy: (r.bottom - o.top - 10) * d }; } paint(1);
 }
 
@@ -87,25 +91,31 @@ addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet()
 document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
 
 // ---- learning by doing: one thing at a time, and each only until it has been done ----
-const HINTS = [['Hold to go faster', () => s.held && s.tick > 40], ['Let go at the edge', e => e?.type === 'pop'], ['Swipe sideways in the air', e => e?.type === 'spin'], ['Swipe up or down in the air', e => e?.type === 'grab'], ['Hold, swipe down, let go at the edge', e => e?.type === 'flip'], ['Swipe sideways and hold to spin on. Let go in time', e => e?.type === 'trick' && e.jump.spin >= 720], ['Do what the crowd asks', e => e?.type === 'pleased']];
+const HINTS = [['Hold to go faster', () => s.held && s.tick > 40], ['Let go at the edge', e => e?.type === 'pop'], ['Swipe sideways in the air', e => e?.type === 'spin'], ['Swipe up or down in the air', e => e?.type === 'grab'], ['Hold, swipe down, let go at the edge', e => e?.type === 'flip'], ['Swipe sideways and hold to spin on. Let go in time', e => e?.type === 'trick' && e.jump.spin >= 720], ['Do what the crowd asks', e => e?.type === 'pleased'], ['Hold, swipe towards the wall, let go at the edge', e => e?.type === 'hang'], ['Hold, swipe away from the wall, let go at the edge', e => e?.type === 'trick' && e.jump.stunt === 'out']];
 function teach(e) { const h = HINTS[store.hint]; if (h && h[1](e)) { store.hint++; save(store); } const n = HINTS[store.hint]; $('hint').hidden = !n || state !== 'run'; if (n && $('hint').textContent !== n[0]) $('hint').textContent = n[0]; }
 
-const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', flip: 'The flip was not finished', spin: 'The spin was not finished', grab: 'Still busy when landing' };
+const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', flip: 'The flip was not finished', spin: 'The spin was not finished', grab: 'Still busy when landing', out: 'That trick needs more speed', tired: 'Held on too long' };
 function react(e) {
   const at = place(s); sound.play(e.type, e); teach(e);
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
-  if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'call' || e.type === 'pleased' || e.type === 'missed' || e.type === 'land' || e.type === 'trick') showCall(e.type === 'pleased'); if (e.type === 'crash' || e.type === 'done') { $('call').hidden = true; mission(achieve(store.done, s, null)); }
+  if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(achieve(store.done, s, null)); }
+  if (e.type === 'hang') { fx.puff(at.x, at.y, 14); joy = 0; } if (e.type === 'trick' && e.id === 'cannonball') { fx.shake = 1; fx.puff(at.x, at.y, 70, 620); }
   if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', WHY[e.by], '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'up') { joy = 1.8; fx.puff(at.x, at.y, 14); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
 }
 // ---- missions, and what the crowd asks for ----
-const SIGN = { up: 'M0 9V-8M-7 -2L0 -9L7 -2', down: 'M0 -9V8M-7 2L0 9L7 2', side: 'M-9 0H9M-4 -6L-10 0L-4 6M4 -6L10 0L4 6' }, sign = d => `<svg viewBox="-13 -13 26 26" fill="none" stroke="#c40f3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="${SIGN[d]}"/></svg>`;
 function mission(list) { if (!list.length) return; doneNow.push(...list); save(store); $('toast').innerHTML = STAR + `<span>${list.at(-1)}</span>`; $('toast').classList.remove('go'); void $('toast').offsetWidth; $('toast').classList.add('go'); sound.play('unlock'); }
-function showCall(pleased) { // the swipe that does it stands beside each trick
-  const c = s.call; if (!c) { $('call').hidden = true; return; } const flips = ['', 'Double ', 'Triple '];
-  const parts = [c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir], c.spin && [String(c.spin), 'side'], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down'])].filter(Boolean);
-  $('call').innerHTML = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div>${parts.map(([t, d]) => `<span>${t[0].toUpperCase() + t.slice(1)}${sign(d)}</span>`).join('')}</div>`; $('call').classList.toggle('last', c.left < 2); $('call').hidden = state !== 'run';
+let shown = '';
+// What they want, in two boxes: what he must swipe before the jump, and what in the air. The box for right now shines, and what is done gets a tick
+function showCall() {
+  const c = s.call; if (!c || state !== 'run' && state !== 'pause') { $('call').hidden = true; if (shown) headroom(); shown = ''; return; }
+  const flips = ['', 'Double ', 'Triple '], a = s.air, arm = s.arm || s.flipNext, dir = a ? -a.side : s.dir, side = d => d > 0 ? 'right' : 'left', now = a || s.hang ? 'air' : 'snow', did = id => !!a && (a.did.includes(id) || a.grab?.id === id || a.next === id || a.wait === id);
+  const snow = [c.stunt && [TRICKS[s.me[c.stunt]][0], side(c.stunt === 'wall' ? dir : -dir), arm?.dir === c.stunt || (c.stunt === 'wall' ? s.hang : a?.out)], c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir, [arm, a?.flip].some(f => f?.dir === c.flip.dir && f.n >= c.flip.n)]];
+  const air = [c.spin && [String(c.spin), 'side', a?.spin?.goal >= c.spin], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down', did(g)])];
+  const box = (when, list) => { list = list.filter(Boolean); return list.length ? `<div class="box ${when}${when === now ? ' now' : ''}">${badge(when)}${list.map(([t, d, ok]) => `<span class="it${ok ? ' ok' : ''}">${t[0].toUpperCase() + t.slice(1)}${ok ? TICK : arrow(d)}</span>`).join('')}</div>` : ''; };
+  const html = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div class="boxes">${box('snow', snow)}${box('air', air)}</div>`; $('call').hidden = false; if (html === shown) return; shown = html; $('call').innerHTML = html; $('call').classList.toggle('last', c.left < 2); headroom();
 }
+const TICK = '<svg class="way" viewBox="-13 -13 26 26" fill="none" stroke="#168a4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-8 1L-2 7L9 -7"/></svg>';
 // ---- after a run: what came of it, how far it brought him, and one big button for what comes next ----
 async function finish() {
   state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars), on = onward(t, who, s.where, got); if (best) store.bests[s.where] = s.score;
@@ -130,29 +140,30 @@ $('snap').onclick = async () => { if (early()) return; const r = await share(sho
 const no = b => { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); sound.play('stand'); };
 function travel(e, after) { const b = e.target.closest('[data-pipe],[data-rider],[data-wear]'); if (!b) return; if (b.classList.contains('shut')) return no(b); const { pipe, rider, wear } = b.dataset; if (pipe) mine().where = pipe; if (rider) { store.who = rider; news.rider = news.rider.filter(id => id !== rider); } if (wear) mine().wear = wear; save(store); sound.unlock(); sound.play('arm'); after(); }
 $('pipes').onclick = e => travel(e, ready);
-let open = '';
+let open = '', still = () => {}; // still(): stops the pictures in the manual
 function sheet(kind) {
-  open = kind; const t = store.done, who = store.who; $('title').textContent = kind === 'riders' ? 'Riders' : `Clothes for ${RIDERS[who].name}`; $('sub').textContent = kind === 'clothes' ? `${count(t, who)} stars so far` : '';
-  $('body').innerHTML = kind === 'riders' ? riderList(t, who, id => mine(id).wear, news.rider) : wearList(t, who, mine().wear, news.outfit.filter(id => id.endsWith('.' + who)).map(id => id.split('.')[0]));
+  still(); still = () => {}; open = kind; const t = store.done, who = store.who; $('title').textContent = kind === 'riders' ? 'Riders' : kind === 'tricks' ? `${RIDERS[who].name}'s tricks` : `Clothes for ${RIDERS[who].name}`; $('sub').textContent = kind === 'clothes' ? `${count(t, who)} stars so far` : '';
+  $('body').innerHTML = kind === 'tricks' ? manual(who, look0()) : kind === 'riders' ? riderList(t, who, id => mine(id).wear, news.rider) : wearList(t, who, mine().wear, news.outfit.filter(id => id.endsWith('.' + who)).map(id => id.split('.')[0]));
   $('reset').hidden = kind !== 'riders'; if ($('sheet').hidden) { $('sheet').hidden = false; $('sheet').scrollTop = 0; layer('sheet'); }
+  if (kind === 'tricks') still = move($('body'), who, look0());
 }
-function closeSheet() { $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pick') pick(false); else home(); }
+function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pick') pick(false); else home(); }
 $('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(); else closeSheet(); };
 $('body').onclick = e => travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
-$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders');
+$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders'); $('tricks').onclick = $('tricks2').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
 $('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
 const speaker = () => { sound.mute(!!store.muted); $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
 $('mute').onclick = () => { store.muted = !store.muted; save(store); sound.unlock(); speaker(); };
 
 const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-function hud() { put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
+function hud() { showCall(); put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
 function paint(u) {
   const q = place(s), me = { x: was.x + (q.x - was.x) * u, y: was.y + (q.y - was.y) * u, a: was.a + (q.a - was.a) * u }, e = near * near * (3 - 2 * near);
   if (drop > 0) { const o = place({ mode: 'ready' }), f = drop * drop * (3 - 2 * drop); for (const id of ['x', 'y', 'a']) me[id] += (o[id] - me[id]) * f; } // tips over the edge
   const lean = state === 'ready' ? 1 : drop, close = calm ? 0 : lean * lean * (3 - 2 * lean) * .16, zoom = (scale + (pose.scale - scale) * e) * (1 + close), jolt = calm ? 0 : fx.shake * 9 * scale;
   const high = state === 'start' ? 0 : Math.max(0, ceil + 20 * scale - (cy + (me.y - 128) * zoom)); // when he flies high, we look up
-  drawScene(ctx, s, { x: -95 * close / .16 || 0, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (pose.cy - cy) * e + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite, still: calm });
+  drawScene(ctx, s, { x: (s.hang ? s.hang.side * 40 * raised(s.hang) : 0) - 95 * close / .16, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (pose.cy - cy) * e + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite, still: calm });
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);

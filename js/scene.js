@@ -2,8 +2,8 @@
 // We stand at the bottom of the hill and look up along the pipe. The rider is at depth 0, and what he has passed gets smaller behind him.
 import { INK, shape, flat, line, oval, put, words } from './art.js';
 import { fan, buzz, visit } from './crowd.js';
-import { draw, idle, mix, mirror, POSES, PROPS, TALL } from './figure.js';
-import { ground, toEdge, reaches, FLAT, R, VERT, LIP, WALL, EDGE, FLIP_WINDOW, GRAB, DT, LIE, UP, GO } from './sim.js';
+import { draw, idle, mix, mirror, POSES, PROPS, TALL, stunt } from './figure.js';
+import { ground, toEdge, reaches, FLAT, R, VERT, LIP, WALL, EDGE, FLIP_WINDOW, GRAB, DT, LIE, UP, GO, BLEND, STAY, TIRED } from './sim.js';
 export const STAND = 138, SPEED = 380, VP = 350; // the rider's height, how fast he rides down the hill, and the height where all lines meet
 const F = 520, NEAR = -260, FAR = 3400, k = z => F / (F + z), RAD = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = t => t * t * (3 - 2 * t);
 const at = (x, y, z) => [x * k(z), -(VP + (y - VP) * k(z))]; // world to flat. y is up in the world and down on the canvas
@@ -47,8 +47,10 @@ const ridge = (c, peaks, base, shade, lit, cap) => { for (const [x, h, w] of pea
 const FAR_PEAKS = [[-560, 250, 260], [-300, 330, 250], [-70, 250, 210], [180, 290, 230], [400, 390, 270], [640, 260, 240]], NEAR_PEAKS = [[-480, 120, 300], [-190, 150, 260], [120, 105, 250], [350, 140, 280], [620, 110, 260]];
 
 // Where the rider is on the canvas (y down), and how he is turned
+export const raised = h => soft(clamp(Math.min(h.t / BLEND, h.end === null ? 1 : 1 - h.end / BLEND))); // 0 on the snow, 1 up on the edge
 export function place(s) {
   if (s.mode === 'ready') return { x: -(WALL + 6), y: -LIP, a: 0 }; // on the edge, waiting for the countdown
+  if (s.hang) { const k = raised(s.hang), d = s.hang.side; return { x: d * (WALL + (s.hang.id === 'claws' ? -14 : 10) * k), y: -LIP, a: -d * 90 * (1 - k) }; }
   if (!s.air) { const g = ground(s.p); return { x: g.x, y: -g.y, a: -g.a / RAD }; }
   const a = s.air, t = clamp(a.t / a.T), up = Math.sin(Math.PI * t); return { x: a.side * (WALL - 34 * Math.min(1, up * 1.6)), y: -(LIP + Math.max(0, a.h)), a: -a.side * 90 * (1 - .62 * up) };
 }
@@ -60,17 +62,19 @@ export function poseOf(s, time) { // one place decides how the rider looks, what
   if (s.mode === 'fall' && s.rest >= UP) return both(mix(POSES.crouch, POSES.ride, clamp((s.rest - UP) / (GO - UP))), s.face);
   if (s.mode === 'fall') { const t = clamp(s.rest / .8), q = both(mix(POSES.tuck, POSES.crash, clamp(s.rest / .35)), s.tumble); q.rot = s.tumble * 360 * soft(t) * (s.by === 'slow' ? 0 : 1); return s.rest < LIE ? q : mix({ ...q, rot: 0 }, both(POSES.crouch, s.face), soft(clamp((s.rest - LIE) / (UP - LIE)))); }
   if (s.mode === 'glide' || s.mode === 'over') return mix(both(POSES.ride, s.face), POSES.cheer, clamp(s.rest / .5));
+  if (s.hang) { const h = s.hang, k = raised(h), q = both(mix(POSES.pop, stunt(h.id, 0, h.t), k), h.side); q.rot += Math.sin(h.t * 17) * 13 * Math.max(0, h.t - TIRED + .9) * k; return q; } // he sways before he tips over
   const low = mix(POSES.ride, POSES.crouch, s.bend); if (!s.air) return both(mix(low, POSES.pop, s.rise), s.face);
   const a = s.air, left = a.T - a.t, inAir = clamp(a.t / .14); let q = mix(low, POSES.air, inAir), turn = 0, rot = 0;
   const busy = (o, d) => clamp(Math.min(o.done / d, (o.goal - o.done) / d));
   if (a.spin) { q = mix(q, POSES.spin, busy(a.spin, 60)); turn = a.spin.dir * a.spin.done; } if (a.flip) { q = mix(q, POSES.tuck, busy(a.flip, 70)); rot = (a.flip.dir === 'up' ? 1 : -1) * a.side * a.flip.done; }
+  if (a.out) { const o = a.out, r = stunt(o.id, o.done / o.goal, o.done), w = busy(o, .14), whole = o.id === 'mctwist' || o.id === 'cannonball', f = POSES[o.id]; rot += r.rot * a.side * (whole ? 1 : w); turn += (r.turn - f.turn) * a.side; q = mix(q, { ...r, rot: 0, turn: f.turn }, w); }
   if (a.grab) q = mix(q, POSES[a.grab.id], soft(clamp(Math.min(a.grab.t / .12, (GRAB - a.grab.t) / .12)))); else if (left < .22) q = mix(q, POSES.crouch, clamp(1 - left / .22) * .8);
   q = both(q, s.face); q.turn += turn; q.rot += rot; return q;
 }
-export function holdOf(s) { const id = s.air?.grab?.id, h = id && PROPS[id]; if (!h || s.air.grab.t < .06) return undefined; return s.face > 0 ? h : { L: { ...h.R, a: -h.R.a } }; }
+export function holdOf(s) { const g = s.hang || s.air?.grab, h = g && PROPS[g.id]; if (!h || g.t < .06) return undefined; return s.hang || s.face > 0 ? h : { L: { ...h.R, a: -h.R.a } }; }
 
 // The line in the snow behind him
-export class Trail { constructor() { this.dots = []; } add(s, depth) { const g = ground(s.p); this.dots.push(s.air || s.mode === 'fall' && s.rest < UP ? null : { x: g.x, y: g.y, t: depth }); if (this.dots.length > 420) this.dots.shift(); } }
+export class Trail { constructor() { this.dots = []; } add(s, depth) { const g = ground(s.p); this.dots.push(s.air || s.hang || s.mode === 'fall' && s.rest < UP ? null : { x: g.x, y: g.y, t: depth }); if (this.dots.length > 420) this.dots.shift(); } }
 
 /* v: { x, y, scale, cx, cy, w, h }: the point x,y (y down, 0 is the floor) ends up at cx,cy on the canvas
    lite: for phones that can't keep up. still: nothing that blinks or sweeps. noOne: only the place. sharp: a picture to keep, so take the time it takes */
@@ -112,7 +116,8 @@ export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, d
 
   // people, trees, flags and floodlights along the edges, the farthest first
   const GAP = 95, first = Math.floor((NEAR + 90 - depth) / GAP), row = []; for (let i = first; i < first + (lite ? 22 : 34); i++) { const z = i * GAP + depth; if (z > NEAR + 60 && z < FAR) row.push([z, i]); }
-  visit(s.town || 0, sharp ? 999 : lite ? 2 : 4); const mind = buzz(s, joy), folk = (n, x, z) => { const [X, Y] = at(x, LIP, z); if (X < left - 60 || X > right + 60) return; const l = lit(z), step = C.dark > .3 ? Math.round(l * 3) / 3 : 1, h = hash(n + 21); fan(c, n, X, Y, k(z) * 1.3, { b: mind, h, time, to: me, tint: where + step, dim: col => blend(C.amb, col, .22 + .78 * step) }); if (!still && joy > 0 && hash(n + Math.floor(time * 7)) > .94) { light(); glow(c, X, Y - 70 * k(z), 60 * k(z), 60 * k(z), '#ffffff', 1); plain(); } };
+  visit(s.town || 0, sharp ? 999 : lite ? 2 : 4); const mind = buzz(s, joy), folk = (n, x, z) => { const [X, Y] = at(x, LIP, z); if (X < left - 60 || X > right + 60) return; if (s.hang && z < 110 && Math.sign(x) === s.hang.side) { c.globalAlpha = 1 - raised(s.hang); if (c.globalAlpha < .03) { c.globalAlpha = 1; return; } } const l = lit(z), step = C.dark > .3 ? Math.round(l * 3) / 3 : 1, h = hash(n + 21); fan(c, n, X, Y, k(z) * 1.3, { b: mind, h, time, to: me, tint: where + step, dim: col => blend(C.amb, col, .22 + .78 * step) }); if (s.hang) c.globalAlpha = 1; // those in front make room
+    if (!still && joy > 0 && hash(n + Math.floor(time * 7)) > .94) { light(); glow(c, X, Y - 70 * k(z), 60 * k(z), 60 * k(z), '#ffffff', 1); plain(); } };
   const things = f => { for (let r = row.length - 1; r >= 0; r--) { const [z, i] = row[r]; if (!f(z)) continue; const l = lit(z), dim = col => blend(C.amb, col, .22 + .78 * l); for (const d of [-1, 1]) { const n = i * 2 + (d > 0 ? 1 : 0), h = hash(n), fade = clamp((FAR - z) / 700), one = (id, x) => { const [X, Y] = at(x, LIP, z), m = k(z); if (X * d - 60 * m > Math.max(Math.abs(left), Math.abs(right))) return; put(c, X, Y, m, 0, () => THINGS[id](c, n, C, time, joy, dim)); }; c.globalAlpha = fade;
     if (h < .34) one('tree', d * (WALL + 175 + hash(n + 7) * 150)); else if (h > (wind ? .78 : .92)) one('flag', d * (WALL + 40)); if (h < .9) { const crowd = z > 1500 || hash(n + 3) < .35 ? 1 : 2; for (let q = crowd - 1; q >= 0; q--) folk(n * 5 + q, d * (WALL + 44 + q * 52 + hash(n + q * 3) * 18), z + (q % 2) * 26); } } } c.globalAlpha = 1; };
   const posts = f => { if (!C.posts) return; for (const l of [...lamps].reverse()) { if (!f(l.z) || l.z < NEAR + 40 || l.z > FAR) continue; const m = k(l.z), [X, Y] = at(l.side * (WALL + 128), LIP, l.z), [hx, hy] = at(l.side * (WALL + 96), LIP + 268, l.z), o = ground(l.p), [px, py] = at(o.x, o.y, l.z); line(c, `M${X} ${Y}L${X} ${hy}L${hx} ${hy}`, INK, 15 * m); line(c, `M${X} ${Y}L${X} ${hy}L${hx} ${hy}`, blend(C.amb, '#c9d2f4', .6), 7 * m); light(); beam(c, hx, hy, px, py, 105 * m, l.col, where === 'night' ? .5 : .4); glow(c, hx, hy, 78 * m, 78 * m, l.col, 1); glow(c, hx, hy, 26 * m, 26 * m, '#ffffff', 1); plain(); } };
@@ -124,16 +129,17 @@ export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, d
   const flakes = lite ? .5 : 1; drift(0, FAR, Math.round((where === 'storm' ? 34 : 18) * flakes), 1);
 
   // the right moment: the edge he is on his way to lights up when it is time to let go
-  if (s.mode === 'run' && !s.air && where !== 'night') { const e = toEdge(s), side = Math.sign(s.v); if (e < .42 && reaches(s)) { const now = e < FLIP_WINDOW * s.pipe.win, r = now ? 20 : 12 + e * 40; if (now) { light(); glow(c, side * WALL, -LIP, 110, 110, '#ffe14d', .9); plain(); } c.globalAlpha = now ? 1 : clamp((.42 - e) * 5); oval(c, side * (WALL + 2), -LIP, r, r, now ? '#ffe14d' : '#ffffff', 5); c.globalAlpha = 1; } }
+  if (s.mode === 'run' && !s.air && !s.hang && where !== 'night') { const e = toEdge(s), side = Math.sign(s.v); if (e < .42 && reaches(s)) { const now = e < FLIP_WINDOW * s.pipe.win, r = now ? 20 : 12 + e * 40; if (now) { light(); glow(c, side * WALL, -LIP, 110, 110, '#ffe14d', .9); plain(); } c.globalAlpha = now ? 1 : clamp((.42 - e) * 5); oval(c, side * (WALL + 2), -LIP, r, r, now ? '#ffe14d' : '#ffffff', 5); c.globalAlpha = 1; } }
   if (!noOne) {
     // two spotlights never let go of him, so he is always the brightest thing here
     const wx = me.x + Math.sin(me.a * RAD) * 60, wy = me.y - Math.cos(me.a * RAD) * 60, on = s.mode !== 'ready';
     if (C.dark > .3) { light(); pool(c, on ? s.p : -EDGE + 30, 0, 120, 90, '#cfe0ff', where === 'night' ? .7 : .32, lite ? 5 : 11); for (const d of [-1, 1]) beam(c, d * 420, Math.min(top, -1150), wx, wy + 30, 85, '#dfe9ff', where === 'night' ? .3 : .2); glow(c, wx, wy, 150 * grow, 150 * grow, where === 'night' ? '#8fb4ff' : '#cfe4ff', .5); plain(); }
     else { light(); glow(c, wx, wy, 130 * grow, 130 * grow, '#fff0c8', .28); plain(); }
-    const g0 = ground(s.p); if (!s.air && on) put(c, g0.x, -g0.y, 1, -g0.a / RAD, () => { const flat0 = clamp(1.25 - Math.abs(s.p) / (FLAT * 1.7)); if (where === 'ice' && !lite && flat0 > 0) { c.save(); c.globalAlpha = .16 * flat0; c.scale(1, -1); draw(c, poseOf(s, time), 0, -8, STAND * grow, { look, hold: holdOf(s) }); c.restore(); } oval(c, 0, 1, 50 * grow, 7 * grow, 'rgba(30,24,100,.34)', 0); });
+    const g0 = ground(s.p); if (!s.air && !s.hang && on) put(c, g0.x, -g0.y, 1, -g0.a / RAD, () => { const flat0 = clamp(1.25 - Math.abs(s.p) / (FLAT * 1.7)); if (where === 'ice' && !lite && flat0 > 0) { c.save(); c.globalAlpha = .16 * flat0; c.scale(1, -1); draw(c, poseOf(s, time), 0, -8, STAND * grow, { look, hold: holdOf(s) }); c.restore(); } oval(c, 0, 1, 50 * grow, 7 * grow, 'rgba(30,24,100,.34)', 0); });
     let hands; c.save(); c.translate(me.x, me.y); c.rotate(me.a * RAD); if (s.mode === 'fall' && s.rest < .6 && s.by !== 'slow') c.translate(0, -Math.sin(s.rest / .6 * Math.PI) * 40); hands = draw(c, poseOf(s, time), 0, 0, STAND * grow, { look, hold: holdOf(s) }); c.restore();
     if (s.by && s.rest > .6 && s.rest < UP) for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; put(c, me.x + hands.head[0] + Math.cos(a) * 30 * grow, me.y + hands.head[1] - 34 * grow + Math.sin(a) * 8, .8 * grow, a * 40, () => shape(c, 'M0 -9L2.600 -3L9 -2.600L4 1.600L5.600 8L0 4.400L-5.600 8L-4 1.600L-9 -2.600L-2.600 -3Z', '#ffe14d', 4)); }
-    if (s.arm) { const cw = s.arm.dir === 'up' ? s.dir : -s.dir, q = me.a * RAD, X = me.x + Math.sin(q) * 48, Y = me.y - Math.cos(q) * 48; for (let n = 0; n < s.arm.n; n++) put(c, X, Y, 1 + n * .22, me.a, () => { c.scale(cw, 1); const d = 'M-52 -42A67 67 0 0 1 52 -42'; line(c, d, INK, 13); line(c, d, '#ffe14d', 7); shape(c, 'M64 -26L38 -36L62 -58Z', '#ffe14d', 5); }); }
+    if (s.arm && (s.arm.dir === 'wall' || s.arm.dir === 'out')) { const d = s.arm.dir === 'wall' ? s.dir : -s.dir, q = me.a * RAD; put(c, me.x + Math.sin(q) * 48 + d * 84, me.y - Math.cos(q) * 48, 1.1, 0, () => { c.scale(d, 1); shape(c, 'M-22 -7H2V-22L28 0L2 22V7H-22Z', '#ffe14d', 6); }); }
+    else if (s.arm) { const cw = s.arm.dir === 'up' ? s.dir : -s.dir, q = me.a * RAD, X = me.x + Math.sin(q) * 48, Y = me.y - Math.cos(q) * 48; for (let n = 0; n < s.arm.n; n++) put(c, X, Y, 1 + n * .22, me.a, () => { c.scale(cw, 1); const d = 'M-52 -42A67 67 0 0 1 52 -42'; line(c, d, INK, 13); line(c, d, '#ffe14d', 7); shape(c, 'M64 -26L38 -36L62 -58Z', '#ffe14d', 5); }); }
   }
   things(z => z < 0); posts(z => z < 0); drift(NEAR, 0, 10, 1.25);
 

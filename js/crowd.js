@@ -73,7 +73,7 @@ function sprite(n, P, mood, tint, dim, close) {
 export function visit(t, most = 4) { left = most; if (t !== town) { town = t; for (const m of [folk, near, far, latest]) m.clear(); } } // another town, other people. Called once for each frame
 
 // What the crowd as a whole has to react to. Everyone answers a little sooner or later, see moodOf
-export function buzz(s, joy) { const a = s.air; return { fall: !!s.by && s.rest < LIE, rest: s.rest || 0, joy, trick: a && (a.flip || a.spin || a.grab || a.did?.length) ? a.t : 0, high: a && a.h > 260 ? a.t : 0 }; }
+export function buzz(s, joy) { const a = s.hang ? { t: s.hang.t, spin: true } : s.air; return { fall: !!s.by && s.rest < LIE, rest: s.rest || 0, joy, trick: a && (a.out || a.flip || a.spin || a.grab || a.did?.length) ? a.t : 0, high: a && a.h > 260 ? a.t : 0 }; }
 export function moodOf(b, h, time) { // h: 0..1, the same for a person every time
   if (b.fall && b.rest > h * .35) return b.rest < 2 || h < .5 ? 'ouch' : 'watch'; const beat = Math.sin(time * (13 + h * 5) + h * 40) > 0;
   if (b.joy > h * .5) return b.joy > 1.1 && h < .62 ? 'cheer' : beat ? 'clapA' : 'clapB'; if (b.trick > .1 + h * .4 || b.high > .3 + h * .4) return h > .8 ? 'point' : 'awe';

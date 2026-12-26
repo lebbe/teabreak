@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { create, step, bot, toEdge, fits, RIDERS, PIPES, TRICKS, EDGE } from '../js/sim.js';
+import { create, step, bot, toEdge, fits, TIRED, RIDERS, PIPES, TRICKS, EDGE } from '../js/sim.js';
 import { build, mirror, mix, svg, POSES, OUTFITS, dress, BASE } from '../js/figure.js';
 import { poseOf, holdOf, place } from '../js/scene.js';
 import { missions, check, count, did, empty, tidy, opened, ahead, onward, next, riderOpen, pipeOpen, wearOpen, ORDER, WHERE, PIPE_AT, WEAR_AT, RIDER_AT, STARS } from '../js/unlocks.js';
@@ -27,6 +27,11 @@ test('whoever falls gets up again at the lowest speed, and rides on', () => {
     while (s.mode !== 'over') { const t = toEdge(s), i = { swipes: [] }; if (!s.held && t > .3 && !s.air) i.press = true; if (s.held && t < .03) i.release = true; if (s.tick > at && foul()) i.swipes.push('left'); step(s, i); for (const e of s.events) { if (e.type === 'crash') { n++; first = s.tick; assert.equal(s.flow, 0); } if (e.type === 'up') up++; if (e.type === 'launch' && first && first > 0) { assert.ok(s.tick - first < 200, `${s.tick - first}`); assert.ok(e.vz < 600, `${e.vz}`); first = -1; } } assert.ok(s.tick < 3600 + 260); prev = s.mode; }
     assert.equal(s.stats.falls, n); assert.equal(up, n); assert.equal(s.by, ''); if (at < 3000) { assert.equal(n, 1); assert.equal(first, -1, 'jumps again'); } }
 });
+// rides on, and at jump number `jump` swipes towards the wall or away from it
+function trick(who, kind, { jump = 5, when = .04, stay = 0, after } = {}) { const s = create(who), log = []; let n = 0, up = false; while (s.mode === 'run' && n <= jump) { const i = { swipes: [] }, t = toEdge(s); if (s.air || s.hang) { if (!up) { up = true; n++; } if (n === jump && s.hang) { if (stay && !s.held) i.press = true; if (s.held && s.hang.t > stay) i.release = true; } if (n === jump && s.air) after?.(s, i); } else { up = false; if (!s.held && t > .5) i.press = true; if (s.held && n === jump - 1 && !s.arm && t < .7) i.swipes.push((kind === 'wall') === (s.dir > 0) ? 'right' : 'left'); if (s.held && t < (n === jump - 1 ? when : .04)) i.release = true; } step(s, i); log.push(...s.events); } return { s, log, got: log.filter(e => e.type === 'trick') }; }
+test('towards the wall he stays on the edge, and longer gives more', () => { for (const who in RIDERS) { const a = trick(who, 'wall'), b = trick(who, 'wall', { stay: 2 }), name = TRICKS[RIDERS[who].wall][0]; assert.equal(a.got[0].name, name); assert.equal(a.s.stats.falls, 0); assert.ok(b.got[0].pts > a.got[0].pts * 1.8); assert.equal(trick(who, 'wall', { stay: TIRED + 1 }).s.by, 'tired'); } assert.equal(trick('gerd', 'wall', { when: .4 }).s.stats.falls, 0, 'too early does no harm'); assert.equal(trick('gerd', 'wall', { jump: 1 }).got.length, 1, 'works at low speed'); });
+test('away from the wall takes speed, and has room for one grab', () => { for (const who in RIDERS) { const a = trick(who, 'out', { after: (s, i) => { if (s.air.out && !s.air.wait && !s.air.grab && !s.air.did.length) i.swipes.push('up'); } }); assert.equal(a.got[0].name, `${TRICKS[RIDERS[who].out][0]} + ${TRICKS[RIDERS[who].up][0]}`); assert.equal(a.s.stats.falls, 0); assert.equal(trick(who, 'out', { jump: 1 }).s.by, 'out'); } });
+test('a sideways swipe just after letting go is a spin, not a wall trick', () => { const s = create('billie'); let n = 0; while (!s.air || n < 4) { const i = { swipes: [] }, t = toEdge(s); if (s.air) { n++; break; } if (!s.held && t > .5) i.press = true; if (s.held && t < .15) i.release = true; if (s.popped) i.swipes.push('right'); step(s, i); } assert.ok(s.air?.spin && !s.hang); });
 test('finishing without a fall gives a star, one fall anywhere does not', () => {
   const NAME = 'Finish without a fall';
   for (const who in RIDERS) for (const where of ['ice', 'night']) for (const at of [0, 300, 1800, 3300, 3480]) { // 0: no fall. 3480: the bell rings around the fall
