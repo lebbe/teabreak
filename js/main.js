@@ -30,7 +30,7 @@ const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, min
 const notch = document.createElement('div'); notch.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-top)'; stage.append(notch);
 function topInset() { const ask = notch.offsetHeight, a = [screen.width, screen.height], full = innerHeight > innerWidth ? Math.max(...a) : Math.min(...a), clear = ask > 0 && full - innerHeight > ask + 40; document.documentElement.style.setProperty('--top', clear ? '0px' : `${ask}px`); return clear ? 0 : ask; }
 // How far down the words at the top reach. He never flies up behind them
-function headroom() { ceil = (topInset() + Math.max(128, $('call').hidden ? 0 : (school ? 124 : 66) + $('call').offsetHeight, school ? 20 + $('school').offsetHeight : 0)) * cv.width / stage.clientWidth; }
+function headroom() { const card = school ? $('school').offsetTop + $('school').offsetHeight + 8 : 0; $('call').style.setProperty('--low', `${card}px`); ceil = (topInset() + Math.max(128, $('call').hidden ? 0 : (school ? card : 66) + $('call').offsetHeight, card + 8)) * cv.width / stage.clientWidth; }
 function resize() {
   const d = Math.min(devicePixelRatio || 1, lite ? 1.25 : 2), W = stage.clientWidth, H = stage.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); scale = Math.min(W / WIDE, H / 1010) * d; cx = cv.width / 2; cy = cv.height * .83; headroom();
   const r = $('figure').getBoundingClientRect(), o = stage.getBoundingClientRect(); if (r.height) { const k = Math.min(scale * 2.6, (r.height - 14) * d / (STAND * 1.12)); pose = { scale: k, cy: (r.bottom - o.top - 10) * d }; } paint(1);
@@ -65,7 +65,7 @@ addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Ente
   if (e.key === ' ') { sound.unlock(); if (!$('sheet').hidden) return; if (state === 'start') return green() ? learn() : pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
 addEventListener('keyup', e => { if (e.key === ' ' && state === 'run') input.release = true; });
 
-const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'call', 'school', 'cue', 'dont', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
+const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'call', 'school', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
 const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
@@ -106,7 +106,7 @@ function thumb(what) {
 }
 function board(dt) {
   const q = school.step, key = `${school.at} ${school.count} ${school.done}`; if (key !== taught) { const up = taught; taught = key; $('dots').innerHTML = Array.from({ length: LESSONS }, (_, i) => `<i class="${i < q.lesson || school.done ? 'on' : i === q.lesson ? 'now' : ''}"></i>`).join(''); $('say').textContent = school.done ? 'You are ready to ride!' : q.say; $('pips').innerHTML = Array.from({ length: q.goal }, (_, i) => `<i class="${i < school.count || school.done ? 'on' : ''}"></i>`).join(''); if (up) sound.play('unlock'); headroom(); }
-  const c = school.done ? null : school.cue, what = c ? `${c.do === 'side' && c.on ? 'side on' : c.do}` : ''; if (what !== sign) { sign = what; $('cue').innerHTML = c ? thumb(c.do) + `<span>${what === 'side on' ? 'Swipe and hold' : WORDS[c.do]}</span>` : ''; } $('cue').hidden = !c; $('cue').classList.toggle('stop', !!school.stopped);
+  const c = school.done ? null : school.cue, what = c ? `${c.do === 'side' && c.on ? 'side on' : c.do}` : ''; if (what !== sign) { sign = what; $('cue').innerHTML = c ? thumb(c.do) + `<span>${what === 'side on' ? 'Swipe and hold' : WORDS[c.do]}</span>` : ''; } $('cue').classList.toggle('stop', !!school.stopped);
   if (school.warned && school.warned !== warned) { warned = school.warned; scold = 1.6; $('dont').textContent = school.warning; $('dont').hidden = true; void $('dont').offsetWidth; sound.play('missed'); } scold -= dt; $('dont').hidden = scold <= 0;
   if (school.done && !s.air && (end += dt) > 2.4) graduate('done');
 }
