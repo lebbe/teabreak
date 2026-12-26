@@ -10,7 +10,7 @@ import { manual, picture as still1, play as move } from './manual.js';
 import { VERSION, newer, update } from './version.js';
 import * as sound from './sound.js';
 import * as music from './music.js';
-import { School, LESSONS, NAMES, known } from './school.js';
+import { School, LESSONS, NAMES } from './school.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), cv = $('view'), ctx = cv.getContext('2d'), num = v => Math.floor(v).toLocaleString('en-US');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WIDE = 625, SWIPE = 14, QUICK = 130; // world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
@@ -22,7 +22,7 @@ if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
 const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
 let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
-const green = () => !store.school && !store.done.stars.length; // never been here: the first ride is the tutorial
+const half = () => typeof store.school === 'number', green = () => half() || !store.school && !store.done.stars.length; // the tutorial comes first: until it is done or skipped, that is where the first touch leads
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
 // ---- fitting the phone ----
@@ -70,7 +70,7 @@ const layer = name => { try { if (history.state?.layer !== name) history.pushSta
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
   music.stop(); state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
-  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('learn1').textContent = half() ? `Next lesson: ${NAMES[store.school]}` : 'Tutorial'; $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
+  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 function pick(add = true) {
   music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
@@ -85,13 +85,13 @@ function preview(q) {
   q.getContext('2d').drawImage(g, 0, 0); q.classList.add('on');
 }
 function ready() {
-  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; if (half()) s.only = known(s.who, store.school); stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
+  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
   $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; music.start(sound.line(), w); tell(4);
   low = Math.max(0, ($('todo').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 12) * cv.width / stage.clientWidth - (cy - 380 * scale * 1.16)); // he must stand clear of the list, also on a short phone
 }
 function tell(n) { $('count').textContent = n; $('count').classList.remove('go'); void $('count').offsetWidth; $('count').classList.add('go'); sound.play('count', { n }); }
 // ---- the tutorial: the same pipe, but the time stops until the thumb does the right thing. See school.js ----
-const half = () => typeof store.school === 'number', nextUp = () => half() ? store.school : 0; // half way through: how many lessons he has had
+const nextUp = () => half() ? store.school : 0; // half way through: how many lessons he has had
 function learn(n = nextUp()) {
   school = new School(store.who, n); s = school.s; doneNow = []; stars = count(store.done, s.who); was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; near = 0; finger = null; drop = 0; last = 0; input.press = input.release = false; input.swipes = []; state = 'run'; taught = ''; warned = 0; scold = 0; end = 0; still(); still = () => {}; $('sheet').hidden = true;
   only('hud', 'school'); layer('play'); sound.unlock(); music.start(sound.line(), 'sunny'); music.go(); resize(); hud(); headroom(); card();
@@ -99,13 +99,18 @@ function learn(n = nextUp()) {
 // Everything stands still while he reads: one new thing, a moving picture, one button
 const PICS = { ride: () => `<div class="big">${svg(POSES.ride, { look: look0(), box: [-90, -235, 180, 250] })}</div>`, cheer: () => `<div class="big">${svg(POSES.cheer, { look: look0(), box: [-98, -256, 196, 272] })}</div>`, crowd: () => `<div class="big wish"><div class="says"><small>The crowd wants</small><div class="box air now">${moment('air')}<div><span class="it">360${arrow('side')}</span></div></div></div></div>` };
 function card() {
-  const over = school.done, q = school.step, n = school.lesson + 1, last = n >= LESSONS; music.far(true); music.quiet(true); state = 'lesson'; endAt = performance.now(); finger = null; s.held = false; s.arm = null;
-  if (over && (!store.school || half())) { store.school = last ? 'done' : Math.max(store.school || 0, n); save(store); }
-  const go = over ? last ? [['ride', 'Take a ride']] : n === 1 ? [['next', `Next: ${NAMES[n]}`], ['ride', 'Take a ride']] : [['ride', 'Take a ride'], ['next', `Next: ${NAMES[n]}`]] : [['try', 'Try it']];
-  $('lesson').innerHTML = `<div><div class="dots">${dots(over ? n : n - 1)}</div>${PICS[over ? 'cheer' : q.pic]?.() || `<div class="big" data-trick="${q.pic}">${still1(q.pic, look0())}</div>`}<h2>${over ? last ? 'You know it all!' : ['You can jump!', 'You can spin!', 'Good grabs!', 'You got the 720!', 'You can flip!'][n - 1] : q.title}</h2>${over ? '' : `<p>${q.line}</p>`}${go.map(([id, text], i) => `<button data-go="${id}" class="${i ? '' : 'main'}">${text}</button>`).join('')}</div>`;
+  const over = school.done, end2 = school.over, q = school.step, n = school.lesson + 1, last = n >= LESSONS; if (end2 && !last) return learn(n); // the next lesson has its own card
+  music.far(true); music.quiet(true); state = 'lesson'; endAt = performance.now(); finger = null; s.held = false; s.arm = null;
+  if (over && !end2 && (!store.school || half())) { store.school = last ? 'done' : Math.max(store.school || 0, n); save(store); }
+  const go = end2 ? [['pick', 'Pick a pipe']] : over ? [['play', 'Try it out'], last ? ['pick', 'Pick a pipe'] : ['next', `Next: ${NAMES[n]}`]] : [['try', 'Try it']];
+  const title = end2 ? 'You are ready!' : over ? ['You can jump!', 'You can spin!', 'Good grabs!', 'You got the 720!', 'You can flip!', 'You know it all!'][n - 1] : q.title, line = end2 ? '' : over ? 'Half a minute to play with what you know.' : q.line;
+  $('lesson').innerHTML = `<div><div class="dots">${dots(over ? n : n - 1)}</div>${PICS[over ? 'cheer' : q.pic]?.() || `<div class="big" data-trick="${q.pic}">${still1(q.pic, look0())}</div>`}<h2>${title}</h2>${line ? `<p>${line}</p>` : ''}${go.map(([id, text], i) => `<button data-go="${id}" class="${i ? '' : 'main'}">${text}</button>`).join('')}</div>`;
   $('lesson').hidden = false; if (over) sound.play('done'); if (!over && !PICS[q.pic]) still = move($('lesson'), store.who, look0());
 }
-$('lesson').onclick = e => { const go = e.target.closest('[data-go]')?.dataset.go; if (!go || early()) return; if (go === 'next') return learn(school.lesson + 1); if (go === 'ride') { still(); still = () => {}; return pick(); } still(); still = () => {}; $('lesson').hidden = true; school.begin(); state = 'run'; last = 0; end = 0; music.far(false); music.quiet(false); };
+$('lesson').onclick = e => {
+  const go = e.target.closest('[data-go]')?.dataset.go; if (!go || early()) return; if (go === 'next') return learn(school.lesson + 1);
+  still(); still = () => {}; if (go === 'pick') return graduate('done'); if (go === 'play') school.practise(); else school.begin(); $('lesson').hidden = true; state = 'run'; last = 0; end = 0; music.far(false); music.quiet(false);
+};
 const dots = (n, now = n) => Array.from({ length: LESSONS }, (_, i) => `<i class="${i < n ? 'on' : i === now ? 'now' : ''}"></i>`).join('');
 function graduate(how) { store.school = how; save(store); sound.play('done'); pick(); }
 let taught = '', warned = 0, scold = 0, end = 0, sign = '';
@@ -117,10 +122,11 @@ function thumb(what) {
   return `<svg viewBox="0 0 100 100">${what === 'lift' ? `<circle cx="50" cy="50" r="19" fill="none" stroke="#1c1235" stroke-width="5" stroke-dasharray="7 8"/><g class="off">${dot}</g>` : `<circle class="ring" cx="50" cy="50" r="36" fill="none" stroke="#ff5a4d" stroke-width="6"/>${dot}`}</svg>`;
 }
 function board(dt) {
-  const q = school.step, key = `${school.at} ${school.count} ${school.done} ${school.intro}`; if (key !== taught) { const up = taught; taught = key; $('dots').innerHTML = dots(school.done ? school.lesson + 1 : school.lesson); $('say').textContent = school.done || school.intro ? 'Well done!' : q.say; $('pips').innerHTML = Array.from({ length: q.goal }, (_, i) => `<i class="${i < school.count || school.done ? 'on' : ''}"></i>`).join(''); if (up) sound.play('unlock'); headroom(); }
+  const q = school.step, key = `${school.at} ${school.count} ${school.done} ${school.intro} ${school.play > 0}`; if (key !== taught) { const up = taught; taught = key; $('dots').innerHTML = dots(school.done ? school.lesson + 1 : school.lesson); $('say').textContent = school.play > 0 ? 'Try it out' : school.done || school.intro ? 'Well done!' : q.say; $('pips').innerHTML = Array.from({ length: q.goal }, (_, i) => `<i class="${i < school.count || school.done ? 'on' : ''}"></i>`).join(''); if (up) sound.play('unlock'); headroom(); }
   const c = school.done ? null : school.cue, what = c ? `${c.do === 'side' && c.on ? 'side on' : c.do}` : ''; if (what !== sign) { sign = what; $('cue').innerHTML = c ? thumb(c.do) + `<span>${what === 'side on' ? 'Swipe and hold' : WORDS[c.do]}</span>` : ''; } $('cue').classList.toggle('stop', !!school.stopped);
   if (school.warned && school.warned !== warned) { warned = school.warned; scold = 1.6; $('dont').textContent = school.warning; $('dont').hidden = true; void $('dont').offsetWidth; sound.play('missed'); } scold -= dt; $('dont').hidden = scold <= 0;
-  if ((school.done || school.intro) && !s.air && !s.hang && s.mode === 'run' && (end += dt) > .9) card(); // a moment to enjoy it first
+  if (school.play !== undefined) { const t = String(Math.ceil(school.play)); if ($('pips').textContent !== t) $('pips').innerHTML = `<b>${t}</b>`; }
+  if ((school.over || school.intro || school.done && school.play === undefined) && !s.air && !s.hang && s.mode === 'run' && (end += dt) > .9) card(); // a moment to enjoy it first
 }
 function dropIn() { if (state !== 'ready') return; s.mode = 'run'; state = 'run'; drop = 1; input.press = input.release = false; input.swipes = []; only('hud'); hud(); sound.play('drop'); music.go(); if (finger) input.press = true; }
 const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); for (const id of ['left', 'tricks3', 'retry']) $(id).hidden = !!school; $('skipit').hidden = !school; $('pause').hidden = false; music.far(true); music.quiet(true); } }, resume = () => { if (state !== 'pause') return; state = 'run'; last = 0; $('pause').hidden = true; music.far(s.mode === 'fall'); music.quiet(false); };
@@ -128,7 +134,7 @@ const pause = () => { if (state === 'run') { if (s.held) input.press = false; st
 const leave = () => { announce(opened(store.done, s.who, stars), s.who); save(store); };
 $('skipit').onclick = () => graduate('skipped'); $('learn1').onclick = () => learn(); $('learn2').onclick = () => { if (!early()) learn(); };
 $('stop').onclick = pause; $('on').onclick = resume; $('retry').onclick = () => { leave(); ready(); }; $('out').onclick = () => { leave(); home(); };
-addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state === 'pick') home(); else if (state !== 'start') pick(false); }); // the phone's back button pauses, then leaves
+addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state === 'pick' || school && green()) home(); else if (state !== 'start') pick(false); }); // the phone's back button pauses, then leaves
 document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
 
 // ---- learning by doing: one thing at a time, and each only until it has been done ----
@@ -171,7 +177,7 @@ async function finish() {
     + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
   $('trip').innerHTML = road(t, who, s.where, { from: stars, fresh: got.map(g => g.id) });
-  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(half() || s.stats.landed < 6 || s.stats.falls > 4); $('learn2').textContent = half() ? `Next lesson: ${NAMES[store.school]}` : 'Tutorial'; $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
+  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('trip').querySelector('.line i'); if (i) i.style.width = `${filled(who, count(t, who))}%`; }));
 }
 function go(o) { if (o.kind === 'rider') { store.who = o.id; news.rider = news.rider.filter(id => id !== o.id); } else mine().where = o.id; save(store); }
