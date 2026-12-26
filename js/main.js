@@ -81,7 +81,7 @@ function preview(q) {
   q.getContext('2d').drawImage(g, 0, 0); q.classList.add('on');
 }
 function ready() {
-  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; told = false; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
+  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
   $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; tell(4);
   low = Math.max(0, ($('todo').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 12) * cv.width / stage.clientWidth - (cy - 380 * scale * 1.16)); // he must stand clear of the list, also on a short phone
 }
@@ -95,7 +95,6 @@ addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet()
 document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
 
 // ---- learning by doing: one thing at a time, and each only until it has been done ----
-let told = false; // once in each run
 const HINTS = [['Hold to go faster', () => s.held && s.tick > 40], ['Let go at the edge', e => e?.type === 'pop'], ['Swipe sideways in the air', e => e?.type === 'spin'], ['Swipe up or down in the air', e => e?.type === 'grab'], ['Hold, swipe down, let go at the edge', e => e?.type === 'flip'], ['Swipe sideways and hold to spin on. Let go in time', e => e?.type === 'trick' && e.jump.spin >= 720], ['Do what the crowd asks', e => e?.type === 'pleased'], ['Hold, swipe towards the wall, let go at the edge', e => e?.type === 'hang'], ['Hold, swipe away from the wall, let go at the edge', e => e?.type === 'trick' && e.jump.stunt === 'out']];
 function teach(e) { const h = HINTS[store.hint]; if (h && h[1](e)) { store.hint++; save(store); } if (e?.type === 'trick' && e.jump.flip?.n > 1 && !store.twice) { store.twice = true; save(store); } const n = HINTS[store.hint] || (s.me.flips > 1 && !store.twice && ['Hold, swipe down twice: double backflip']); $('hint').hidden = !n || state !== 'run'; if (n && $('hint').textContent !== n[0]) $('hint').textContent = n[0]; }
 
@@ -103,7 +102,6 @@ const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', fli
 function react(e) {
   const at = place(s); sound.play(e.type, e); teach(e);
   if (e.type === 'arm' && e.n > 1) fx.say(e.n > 2 ? 'Triple!' : 'Double!', '', '#ffe14d', .8);
-  if (e.type === 'most' && !told) { told = true; fx.say(e.n > 1 ? 'Three is the most!' : `One flip at a time for ${s.me.name}`, '', '#fff', 1.1); }
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
   if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(achieve(store.done, s, null)); }
