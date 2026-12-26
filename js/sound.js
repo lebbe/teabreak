@@ -2,6 +2,7 @@
 let ac, out, muted = false;
 export function unlock() { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ac.destination); }
 export function mute(m) { muted = m; if (ac) out.gain.setTargetAtTime(m ? 0 : .5, ac.currentTime, .02); }
+export const line = () => ac && { ac, out }; // where the music goes in
 export const rest = q => { if (ac) q ? ac.suspend() : ac.resume(); };
 function note(f, to, len, vol, type = 'triangle', wait = 0) { if (!ac) return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); }
 const tune = (list, gap = .08, vol = .25) => list.forEach((f, i) => note(f, f * 1.01, .16, vol, 'square', i * gap));

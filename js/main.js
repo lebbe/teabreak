@@ -9,6 +9,7 @@ import { arrow, moment } from './signs.js';
 import { manual, play as move } from './manual.js';
 import { VERSION, newer, update } from './version.js';
 import * as sound from './sound.js';
+import * as music from './music.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), cv = $('view'), ctx = cv.getContext('2d'), num = v => Math.floor(v).toLocaleString('en-US');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WIDE = 625, SWIPE = 14, QUICK = 130; // world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
@@ -66,11 +67,11 @@ const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'c
 const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
-  state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); const novice = store.tries < 3 && !store.done.stars.length;
+  music.stop(); state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); const novice = store.tries < 3 && !store.done.stars.length;
   only('start', 'mute', 'version', ...(novice ? [] : ['top'])); $('how').hidden = !novice; $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 function pick(add = true) {
-  state = 'pick'; finger = null; const t = store.done, who = store.who; $('me').innerHTML = `<span class="pic">${face(look0())}</span><span>${RIDERS[who].name}<small>${count(t, who)}${STAR}</small></span>${news.rider.length ? '<i class="dot"></i>' : ''}`; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
+  music.stop(); state = 'pick'; finger = null; const t = store.done, who = store.who; $('me').innerHTML = `<span class="pic">${face(look0())}</span><span>${RIDERS[who].name}<small>${count(t, who)}${STAR}</small></span>${news.rider.length ? '<i class="dot"></i>' : ''}`; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
   $('pipes').innerHTML = pipeList(t, who, store.bests, news.pipe); news.pipe = []; only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
   const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
 }
@@ -83,12 +84,12 @@ function preview(q) {
 }
 function ready() {
   const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
-  $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; tell(4);
+  $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; music.start(sound.line(), w); tell(4);
   low = Math.max(0, ($('todo').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 12) * cv.width / stage.clientWidth - (cy - 380 * scale * 1.16)); // he must stand clear of the list, also on a short phone
 }
 function tell(n) { $('count').textContent = n; $('count').classList.remove('go'); void $('count').offsetWidth; $('count').classList.add('go'); sound.play('count', { n }); }
-function dropIn() { if (state !== 'ready') return; s.mode = 'run'; state = 'run'; drop = 1; input.press = input.release = false; input.swipes = []; only('hud'); hud(); sound.play('drop'); if (finger) input.press = true; }
-const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); $('pause').hidden = false; } }, resume = () => { if (state !== 'pause') return; state = 'run'; last = 0; $('pause').hidden = true; };
+function dropIn() { if (state !== 'ready') return; s.mode = 'run'; state = 'run'; drop = 1; input.press = input.release = false; input.swipes = []; only('hud'); hud(); sound.play('drop'); music.go(); if (finger) input.press = true; }
+const pause = () => { if (state === 'run') { if (s.held) input.press = false; state = 'pause'; finger = null; s.held = false; s.arm = null; $('left').innerHTML = missionList(store.done, s.who, s.where); $('pause').hidden = false; music.far(true); music.quiet(true); } }, resume = () => { if (state !== 'pause') return; state = 'run'; last = 0; $('pause').hidden = true; music.far(s.mode === 'fall'); music.quiet(false); };
 // Leaving in the middle: the points are gone, but not the stars, so what they opened must still be shown
 const leave = () => { announce(opened(store.done, s.who, stars), s.who); save(store); };
 $('stop').onclick = pause; $('on').onclick = resume; $('retry').onclick = () => { leave(); ready(); }; $('out').onclick = () => { leave(); home(); };
@@ -105,6 +106,7 @@ function react(e) {
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
   if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(achieve(store.done, s, null)); }
   if (e.type === 'hang') { fx.puff(at.x, at.y, 14); joy = 0; } if (e.type === 'trick' && e.id === 'cannonball') { fx.shake = 1; fx.puff(at.x, at.y, 70, 620); }
+  if (e.type === 'crash') music.far(true); if (e.type === 'up') music.far(false);
   if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', WHY[e.by], '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'up') { joy = 1.8; fx.puff(at.x, at.y, 14); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
 }
 // ---- missions, and what the crowd asks for ----
@@ -133,7 +135,7 @@ async function finish() {
     + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
   $('trip').innerHTML = road(t, who, s.where, { from: stars, fresh: got.map(g => g.id) });
-  state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
+  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('trip').querySelector('.line i'); if (i) i.style.width = `${filled(who, count(t, who))}%`; }));
 }
 function go(o) { if (o.kind === 'rider') { store.who = o.id; news.rider = news.rider.filter(id => id !== o.id); } else mine().where = o.id; save(store); }
@@ -158,8 +160,8 @@ $('body').onclick = e => travel(e, () => open === 'riders' ? $('ready').onclick(
 $('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('me').onclick = () => sheet('riders'); $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
 $('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
-const speaker = () => { sound.mute(!!store.muted); $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
-$('mute').onclick = () => { store.muted = !store.muted; save(store); sound.unlock(); speaker(); };
+const speaker = () => { sound.mute(!!store.muted); $('mute2').textContent = store.muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
+$('mute').onclick = $('mute2').onclick = () => { store.muted = !store.muted; save(store); sound.unlock(); speaker(); };
 
 const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
 function hud() { showCall(); put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
