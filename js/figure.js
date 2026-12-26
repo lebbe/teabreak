@@ -138,10 +138,10 @@ export function build(pose, { look = LOOKS.mia, hold = {} } = {}) {
       }); },
       folds() { add(`M${P(6, s * co * -k * .35)}L${P(d - 8, s * co * -e * .2)}`, null, C.legsShade, 3.4); ink(`M${P(end - 4.5, -e * .94)}Q${P(end - .5, 0)} ${P(end - 4.5, e * .94)}`, 2); } };
   }).sort((a, b) => Math.abs(si) > .15 ? b.far - a.far : a.y - b.y); // the far leg first, with its own boot: the near leg covers both
-  const seat = () => { const w = Math.abs(hw) + (he ? 13.5 : 12); return `M${n(px - w)} ${n(py - 5)}H${n(px + w)}V${n(py + 8)}Q${n(px + w * .5)} ${n(py + 25)} ${n(px)} ${n(py + 25)}Q${n(px - w * .5)} ${n(py + 25)} ${n(px - w)} ${n(py + 8)}Z`; };
+  const seat = () => { const w = Math.abs(hw) + (he ? 13.5 : 12); return `M${n(px - w)} ${n(py - 5)}H${n(px + w)}V${n(py + 5)}Q${n(px)} ${n(py + 13)} ${n(px - w)} ${n(py + 5)}Z`; };
   const trousers = () => {
     const front = Math.abs(si) < .55, all = l => l.cloth.map(d => [d, C.legs]);
-    if (front) { for (const l of legs) l.boot(); group([...all(legs[0]), ...all(legs[1]), [seat(), C.legs]]); for (const l of legs) l.folds(); ink(`M${n(px + si * 4)} ${n(py + 14)}V${n(py + 24)}`, 2); } // both legs grow out of the same hips
+    if (front) { for (const l of legs) l.boot(); group([...all(legs[0]), ...all(legs[1]), [seat(), C.legs]]); for (const l of legs) l.folds(); } // both legs grow out of the same hips
     else legs.forEach((l, i) => { l.boot(); group(i ? [...all(l), [seat(), C.legs]] : all(l)); l.folds(); });
   };
 
