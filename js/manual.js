@@ -79,7 +79,7 @@ export function manual(who, look) {
 export function play(root, who, look) {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches || !globalThis.IntersectionObserver) return () => {};
   const seen = new Set(), eye = new IntersectionObserver(all => { for (const e of all) seen[e.isIntersecting ? 'add' : 'delete'](e.target); });
-  for (const el of root.querySelectorAll('.man-pic')) eye.observe(el);
+  for (const el of root.querySelectorAll('[data-trick]')) eye.observe(el);
   let next, last = 0, start;
   const frame = now => {
     next = requestAnimationFrame(frame); start ??= now; if (now - last < 1000 / 24) return; last = now;

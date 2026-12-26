@@ -37,6 +37,10 @@ export const create = (who = 'billie', where = 'sunny', seed = 1) => ({ who, me:
 // In the tutorial (free) the clock stands still, nobody asks for anything, and only holds what he has learnt so far
 const may = (s, what) => { if (!s.only || s.only.has(what)) return true; s.events.push({ type: 'notyet' }); return false; };
 export const airTime = s => 2 * Math.sqrt(Math.max(0, (Math.abs(s.v) + 110) ** 2 - 2 * G * (LIP - ground(s.p).y))) / AIR_G;
+// The speed it takes to stay T seconds in the air: at the edge, and down at the bottom
+export const edgeSpeed = T => T * AIR_G / 2, bottomSpeed = T => Math.sqrt(edgeSpeed(T) ** 2 + 2 * G * LIP);
+// Does he know everything this wish takes?
+const knows = (s, c) => !s.only || [c.stunt, c.flip && `snow ${c.flip.dir}`, c.spin && 'spin', c.spin > 360 && 'more', ...c.grabs.map(g => g === s.me.up ? 'up' : 'down')].every(w => !w || s.only.has(w));
 const say = (s, type, more) => s.events.push({ type, ...more });
 // A fall costs time, speed and the row of good landings, but not the run
 function fall(s, by) { s.mode = 'fall'; s.by = by; s.rest = 0; s.tumble = s.dir; s.air = null; s.hang = null; s.arm = null; s.flipNext = null; s.spinNext = 0; s.popped = s.perfect = false; s.rise = s.flow = s.perfectRow = s.lastT = 0; s.call = null; s.wait = 1; s.stats.falls++; say(s, 'crash', { by }); }
@@ -87,7 +91,7 @@ function ask(s) {
     if (kinds.includes('flip')) c.flip = { dir: pick(s, ['up', 'down']), n: level > 1 && s.me.flips > 1 && draw(s) < .5 ? 2 : 1 };
     if (kinds.includes('spin')) c.spin = 360 * (1 + Math.floor(draw(s) * Math.min(4, 1 + level * .6)));
     if (kinds.includes('grab')) c.grabs = level > 2 && draw(s) < .4 ? [s.me.up, s.me.down] : [pick(s, [s.me.up, s.me.down])];
-    const id = JSON.stringify(c); if (id === s.last || takes(s, c) > s.lastT - .12) continue; s.last = id; s.call = c; s.asked++; say(s, 'call'); return;
+    if (!knows(s, c)) continue; const id = JSON.stringify(c); if (id === s.last || takes(s, c) > s.lastT - .12) continue; s.last = id; s.call = c; s.asked++; say(s, 'call'); return;
   }
 }
 function crowd(s, jump, pts) {
@@ -155,8 +159,8 @@ export function step(s, input) {
 
 // Plays well, with one thumb and the same swipes as people. For the tests, and for setting goals that can be reached.
 // plan: what to do in each jump, { flip: { dir, n }, spin, grabs: ['up'] }. crowd: do what the crowd asks for
-export function bot(who, { late = .03, plan = MIX, crowd: listen = true, where, seed, each } = {}) {
-  const s = create(who, where, seed); let n = 0, want = {}, flying = false, sent = 0;
+export function bot(who, { late = .03, plan = MIX, only, crowd: listen = true, where, seed, each } = {}) {
+  const s = create(who, where, seed); if (only) s.only = only; let n = 0, want = {}, flying = false, sent = 0;
   while (s.mode !== 'over') {
     const i = { swipes: [] }, t = toEdge(s), a = s.air;
     if (s.hang) { flying = true; if (want.hold && !s.held && s.hang.t < .5) i.press = true; if (s.held && (!want.hold || s.hang.t > want.hold)) i.release = true; } else if (!a) {
