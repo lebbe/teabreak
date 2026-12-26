@@ -2,6 +2,8 @@
 // The rider moves along the U of the pipe: p is the distance along the snow from the middle, v the speed (right is positive).
 export const DT = 1 / 60, G = 1400, AIR_G = 1000, R = 190, FLAT = 70, VERT = 26, EDGE = FLAT + R * Math.PI / 2 + VERT, LIP = R + VERT, WALL = FLAT + R, METER = 40;
 export const MINUTE = 60, FLIP_WINDOW = .13, POP_WINDOW = .2, PERFECT = .05, GRAB = .45;
+export const LIE = .95, UP = 1.3, GO = 1.65; // after a fall: gets up, stands, and is on his way again
+const SLOW = Math.sqrt(90 ** 2 + 2 * G * LIP); // what the drop from the edge gives at the bottom: the speed every run starts with
 const POP = 135, PUSH = 275, DRAG = .0003;
 
 // What each rider can do. up and down are the swipes in the air. flips: how many somersaults in one jump
@@ -26,10 +28,17 @@ export function ground(p) { // where on the U: x, height, and how steep
   return { x: k * WALL, y: R + a - FLAT - R * Math.PI / 2, a: k * Math.PI / 2 };
 }
 export const create = (who = 'billie', where = 'sunny', seed = 1) => ({ who, me: RIDERS[who], where, town: seed, pipe: PIPES[where], luck: seed * 7919 % 2147483646 + 1, wind: PIPES[where].wind ? (seed % 2 ? 1 : -1) : 0, call: null, asked: 0, wait: 2, lastT: 0, last: '', perfectRow: 0, p: -EDGE, v: 90, dir: 1, face: 1, bend: 0, rise: 0, held: false, arm: null, popped: false, flipNext: null, air: null, tick: 0, left: MINUTE, score: 0, flow: 0, seen: {}, mode: 'run', by: '', rest: 0, events: [],
-  stats: { flips: 0, spins: 0, grabs: 0, perfect: 0, landed: 0, height: 0, maxSpin: 0, double: 0, kinds: 0, best: 0, bestName: '', pleased: 0, flipKinds: {}, grabCount: {}, doubles: 0, perfectRow: 0 } });
+  stats: { flips: 0, spins: 0, grabs: 0, perfect: 0, landed: 0, height: 0, maxSpin: 0, double: 0, kinds: 0, best: 0, bestName: '', pleased: 0, falls: 0, flipKinds: {}, grabCount: {}, doubles: 0, perfectRow: 0 } });
 
 const say = (s, type, more) => s.events.push({ type, ...more });
-function fall(s, by) { s.mode = 'fall'; s.by = by; s.rest = 0; s.tumble = s.dir; s.air = null; s.arm = null; say(s, 'crash', { by }); }
+// A fall costs time, speed and the row of good landings, but not the run
+function fall(s, by) { s.mode = 'fall'; s.by = by; s.rest = 0; s.tumble = s.dir; s.air = null; s.arm = null; s.flipNext = null; s.popped = s.perfect = false; s.rise = s.flow = s.perfectRow = s.lastT = 0; s.call = null; s.wait = 1; s.stats.falls++; say(s, 'crash', { by }); }
+function lying(s) {
+  const was = s.rest; s.rest += DT; s.bend = 0; s.face += (s.dir - s.face) * .15; if (was < LIE && s.rest >= LIE) say(s, 'up');
+  if (s.rest < UP) { s.p *= Math.exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.v = 0; return; }
+  if (s.left <= 0) { s.by = ''; s.mode = 'run'; return; } // the bell rang while he lay there
+  s.v = s.dir * Math.sqrt(Math.max(0, (SLOW * Math.min(1, (s.rest - UP) / (GO - UP))) ** 2 - 2 * G * ground(s.p).y)); s.p += s.v * DT; if (s.rest >= GO) { s.by = ''; s.mode = 'run'; }
+}
 // Seconds until the edge, or Infinity when he is on the way down or can't get there
 export function toEdge(s) { if (s.air || s.p * s.v <= 0) return Infinity; const left = EDGE - Math.abs(s.p); return left / Math.max(1, Math.abs(s.v)); }
 export const reaches = (s, extra = 0) => (Math.abs(s.v) + extra) ** 2 > 2 * G * (LIP - ground(s.p).y);
@@ -96,8 +105,9 @@ function land(s) {
 // input: { held, press, release, swipes: [] }. The caller empties press, release and swipes after each step.
 export function step(s, input) {
   s.events = []; if (s.mode === 'over') return s; s.tick++;
-  if (s.mode === 'fall' || s.mode === 'glide') { s.rest += DT; s.p *= Math.exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.bend = 0; s.face += (s.dir - s.face) * .15; if (s.rest > 1.5) { s.mode = 'over'; say(s, 'over'); } return s; }
+  if (s.mode === 'glide') { s.rest += DT; s.p *= Math.exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.bend = 0; s.face += (s.dir - s.face) * .15; if (s.rest > 1.5) { s.mode = 'over'; say(s, 'over'); } return s; }
   const was = Math.ceil(s.left); s.left = Math.max(0, MINUTE - s.tick * DT); if (s.left < 5.01 && s.left > 0 && Math.ceil(s.left) !== was) say(s, 'tick');
+  if (s.mode === 'fall') { if (input.press) s.held = true; if (input.release) s.held = false; lying(s); if (s.mode === 'fall') return s; input = {}; }
   if (input.press) s.held = true; for (const w of input.swipes || []) swipe(s, w); if (input.release && s.held) { s.held = false; letGo(s); } if (s.mode !== 'run') return s;
   s.bend += ((s.held ? 1 : 0) - s.bend) * .25; s.rise = Math.max(0, s.rise - DT * 3);
   if (s.air) {

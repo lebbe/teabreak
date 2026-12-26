@@ -6,6 +6,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 
 - **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
 - **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
+- A run is one minute. Whoever falls gets up again, but has lost time, speed and the row of good landings.
 - The crowd asks for tricks. Doing them gives points.
 - Pick a pipe. Missions there give stars, and stars open the next pipe, clothes, and the next rider. They never give points.
 

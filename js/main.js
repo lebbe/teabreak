@@ -1,5 +1,5 @@
 import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES } from './sim.js';
-import { drawScene, place, Effects, Trail, STAND, SPEED } from './scene.js';
+import { drawScene, place, pace, Effects, Trail, STAND, SPEED } from './scene.js';
 import { LOOKS, OUTFITS, dress } from './figure.js';
 import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE } from './unlocks.js';
 import { STAR, POWER, road, filled, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
@@ -96,7 +96,7 @@ function react(e) {
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `+${num(e.pts)}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
   if (e.type === 'trick') mission(achieve(store.done, s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(achieve(store.done, s, null)); } if (e.type === 'call' || e.type === 'pleased' || e.type === 'missed' || e.type === 'land' || e.type === 'trick') showCall(e.type === 'pleased'); if (e.type === 'crash' || e.type === 'done') { $('call').hidden = true; mission(achieve(store.done, s, null)); }
-  if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', '', '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
+  if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', WHY[e.by], '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'up') { joy = 1.8; fx.puff(at.x, at.y, 14); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
 }
 // ---- missions, and what the crowd asks for ----
 const SIGN = { up: 'M0 9V-8M-7 -2L0 -9L7 -2', down: 'M0 -9V8M-7 2L0 9L7 2', side: 'M-9 0H9M-4 -6L-10 0L-4 6M4 -6L10 0L4 6' }, sign = d => `<svg viewBox="-13 -13 26 26" fill="none" stroke="#c40f3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="${SIGN[d]}"/></svg>`;
@@ -112,7 +112,7 @@ async function finish() {
   for (const g of got) if (g.kind === 'pipe') news.pipe.push(g.id); else if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`);
   if (on?.fresh) go(on); save(store); // the new place is the next stop, also if the game is closed now
   const c = await picture(s, { look: look(), depth, trail, where: s.where === 'sunny' ? '' : s.pipe.name }); if (s !== run || state !== 'over') return; shot = c; show($('photo'), c); $('photo').alt = `${num(s.score)} points. Can you beat me?`;
-  $('why').textContent = WHY[s.by] || ''; $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
+  $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
   const big = got.find(g => g.kind === 'rider') || got.find(g => g.kind === 'pipe'), m = next(t, who, s.where);
   $('got').innerHTML = doneNow.map(q => `<div class="star">${STAR}<span>${q}</span></div>`).join('') + (big ? `<div class="big"><span class="pic">${big.kind === 'pipe' ? pipePic(big.id) : face(dress(big.id, 'own'))}</span><span>${big.kind === 'pipe' ? `The ${PIPES[big.id].name} is open!` : `${RIDERS[big.id].name} wants to ride!`}<small>${big.kind === 'pipe' ? PIPES[big.id].what : POWER[big.id]}</small></span></div>` : '')
     + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
@@ -152,7 +152,7 @@ function paint(u) {
   if (drop > 0) { const o = place({ mode: 'ready' }), f = drop * drop * (3 - 2 * drop); for (const id of ['x', 'y', 'a']) me[id] += (o[id] - me[id]) * f; } // tips over the edge
   const lean = state === 'ready' ? 1 : drop, close = calm ? 0 : lean * lean * (3 - 2 * lean) * .16, zoom = (scale + (pose.scale - scale) * e) * (1 + close), jolt = calm ? 0 : fx.shake * 9 * scale;
   const high = state === 'start' ? 0 : Math.max(0, ceil + 20 * scale - (cy + (me.y - 128) * zoom)); // when he flies high, we look up
-  drawScene(ctx, s, { x: -95 * close / .16 || 0, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (pose.cy - cy) * e + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (s.mode === 'run' ? u * DT * SPEED : 0), joy, ceil: ceil / zoom, lite, still: calm });
+  drawScene(ctx, s, { x: -95 * close / .16 || 0, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (pose.cy - cy) * e + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite, still: calm });
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
@@ -161,7 +161,7 @@ function frame(now) {
   if (state === 'run') {
     if (gap > .001 && gap < .2) { slow = slow * .985 + (gap > .027 ? .015 : 0); if (slow > .6 && !lite) { lite = true; resize(); } } // a phone that can't keep up gets fewer flakes and softer edges
     drop = Math.max(0, drop - dt / .3); acc += dt;
-    while (acc >= DT && state === 'run') { acc -= DT; was = place(s); step(s, input); input.press = input.release = false; input.swipes = []; if (s.mode === 'run') { depth += DT * SPEED; trail.add(s); if (!s.air && s.tick % 2 === 0 && Math.abs(s.v) > 300) { const g = place(s); fx.puff(g.x, g.y, 1, 90 + Math.abs(s.v) * .12, '#ffffff', -s.v * .16); } } for (const e of [...s.events]) react(e); if (s.tick % 20 === 0) teach(); } hud();
+    while (acc >= DT && state === 'run') { acc -= DT; was = place(s); step(s, input); input.press = input.release = false; input.swipes = []; depth += DT * SPEED * pace(s); if (s.mode === 'run' || s.mode === 'fall') trail.add(s, depth); if (s.mode === 'run') { if (!s.air && s.tick % 2 === 0 && Math.abs(s.v) > 300) { const g = place(s); fx.puff(g.x, g.y, 1, 90 + Math.abs(s.v) * .12, '#ffffff', -s.v * .16); } } for (const e of [...s.events]) react(e); if (s.tick % 20 === 0) teach(); } hud();
   }
   fx.step(dt); paint(state === 'run' ? acc / DT : 1);
 }

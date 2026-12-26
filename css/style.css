@@ -30,7 +30,7 @@ h1{font:400 clamp(46px,16vw,78px)/.95 "Lilita One",sans-serif;margin:0;-webkit-t
 #end::before,#end::after{content:"";margin:auto}#end>*{flex:none}
 #snap{position:relative;height:42%;max-width:84%;padding:0;border:0;background:none;transform:rotate(-1.5deg)}#badge{position:absolute;right:-14px;top:-8px;width:50px;height:50px;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center}#badge svg{width:25px}
 #photo{height:100%;max-width:100%;border-radius:4px;display:block;-webkit-touch-callout:default;user-select:auto}
-#verdict{font:400 24px/1.15 "Lilita One",sans-serif}#next{color:#e6defc;line-height:1.3}#why:empty,#next:empty{display:none}
+#verdict{font:400 24px/1.15 "Lilita One",sans-serif}#next{color:#e6defc;line-height:1.3}#next:empty{display:none}
 #trip{margin-top:4px}#trip small{color:#fff;-webkit-text-stroke:0}
 #got{display:grid;gap:6px;width:100%;max-width:380px}#got div{display:flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:14px;padding:5px 12px 5px 10px;text-align:left;font:400 18px/1.15 "Lilita One",sans-serif}#got div>span:not(.pic){flex:1}#got div>svg{height:52px;width:42px;flex:none}#got .star>svg{width:30px;height:30px}
 #got .big{background:#bfe8ff;font-size:23px;padding:8px 12px}#got .big small{display:block;font:800 15px/1.2 Nunito,sans-serif;margin-top:2px}.pic{width:58px;height:58px;border-radius:14px;border:3px solid var(--ink);overflow:hidden;flex:none;background:#bfe3fa}.pic svg{width:100%;height:100%;display:block}

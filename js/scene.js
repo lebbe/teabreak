@@ -3,7 +3,7 @@
 import { INK, shape, flat, line, oval, put, words } from './art.js';
 import { fan, buzz, visit } from './crowd.js';
 import { draw, idle, mix, mirror, POSES, PROPS, TALL } from './figure.js';
-import { ground, toEdge, reaches, FLAT, R, VERT, LIP, WALL, EDGE, FLIP_WINDOW, GRAB, DT } from './sim.js';
+import { ground, toEdge, reaches, FLAT, R, VERT, LIP, WALL, EDGE, FLIP_WINDOW, GRAB, DT, LIE, UP, GO } from './sim.js';
 export const STAND = 138, SPEED = 380, VP = 350; // the rider's height, how fast he rides down the hill, and the height where all lines meet
 const F = 520, NEAR = -260, FAR = 3400, k = z => F / (F + z), RAD = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = t => t * t * (3 - 2 * t);
 const at = (x, y, z) => [x * k(z), -(VP + (y - VP) * k(z))]; // world to flat. y is up in the world and down on the canvas
@@ -52,10 +52,13 @@ export function place(s) {
   if (!s.air) { const g = ground(s.p); return { x: g.x, y: -g.y, a: -g.a / RAD }; }
   const a = s.air, t = clamp(a.t / a.T), up = Math.sin(Math.PI * t); return { x: a.side * (WALL - 34 * Math.min(1, up * 1.6)), y: -(LIP + Math.max(0, a.h)), a: -a.side * 90 * (1 - .62 * up) };
 }
+// How fast the pipe goes by: he stops when he falls, and gets going again
+export const pace = s => s.mode === 'run' ? 1 : s.mode === 'fall' ? s.rest < UP ? clamp(1 - s.rest / .7) : clamp((s.rest - UP) / (GO - UP)) : s.mode === 'glide' ? clamp(1 - s.rest / 1.1) : 0;
 const both = (q, face) => mix(mirror(q), q, (soft((face + 1) / 2)));
 export function poseOf(s, time) { // one place decides how the rider looks, whatever the state
   if (s.mode === 'idle') return idle(time); if (s.mode === 'ready') return mix(idle(time), POSES.ride, .45);
-  if (s.mode === 'fall' || s.mode === 'over' && s.by) { const t = clamp(s.rest / .8), q = both(mix(POSES.tuck, POSES.crash, clamp(s.rest / .35)), s.tumble); q.rot = s.tumble * 360 * soft(t) * (s.by === 'slow' ? 0 : 1); return q; }
+  if (s.mode === 'fall' && s.rest >= UP) return both(mix(POSES.crouch, POSES.ride, clamp((s.rest - UP) / (GO - UP))), s.face);
+  if (s.mode === 'fall') { const t = clamp(s.rest / .8), q = both(mix(POSES.tuck, POSES.crash, clamp(s.rest / .35)), s.tumble); q.rot = s.tumble * 360 * soft(t) * (s.by === 'slow' ? 0 : 1); return s.rest < LIE ? q : mix({ ...q, rot: 0 }, both(POSES.crouch, s.face), soft(clamp((s.rest - LIE) / (UP - LIE)))); }
   if (s.mode === 'glide' || s.mode === 'over') return mix(both(POSES.ride, s.face), POSES.cheer, clamp(s.rest / .5));
   const low = mix(POSES.ride, POSES.crouch, s.bend); if (!s.air) return both(mix(low, POSES.pop, s.rise), s.face);
   const a = s.air, left = a.T - a.t, inAir = clamp(a.t / .14); let q = mix(low, POSES.air, inAir), turn = 0, rot = 0;
@@ -67,7 +70,7 @@ export function poseOf(s, time) { // one place decides how the rider looks, what
 export function holdOf(s) { const id = s.air?.grab?.id, h = id && PROPS[id]; if (!h || s.air.grab.t < .06) return undefined; return s.face > 0 ? h : { L: { ...h.R, a: -h.R.a } }; }
 
 // The line in the snow behind him
-export class Trail { constructor() { this.dots = []; } add(s) { const g = ground(s.p); this.dots.push(s.air ? null : { x: g.x, y: g.y, t: s.tick }); if (this.dots.length > 420) this.dots.shift(); } }
+export class Trail { constructor() { this.dots = []; } add(s, depth) { const g = ground(s.p); this.dots.push(s.air || s.mode === 'fall' && s.rest < UP ? null : { x: g.x, y: g.y, t: depth }); if (this.dots.length > 420) this.dots.shift(); } }
 
 /* v: { x, y, scale, cx, cy, w, h }: the point x,y (y down, 0 is the floor) ends up at cx,cy on the canvas
    lite: for phones that can't keep up. still: nothing that blinks or sweeps. noOne: only the place. sharp: a picture to keep, so take the time it takes */
@@ -103,7 +106,7 @@ export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, d
   if (C.sun) for (let i = Math.floor((-200 - depth) / 430), n = 0; n < 7; i++, n++) { const z = i * 430 + depth; pool(c, 190 + hash(i) * 150, z, 210, 52, '#3b46c4', .22 + .1 * t, lite ? 3 : 8); pool(c, -200 - hash(i + 9) * 60, z + 210, 170, 130, '#fff3cf', .34, lite ? 3 : 8); }
   light(); for (const l of lamps) if (l.z > NEAR && l.z < FAR) { pool(c, l.p, l.z, C.under ? 130 : 165, C.under ? 95 : 130, l.col, C.under ? .42 : where === 'night' ? .85 : .3, lite ? 5 : l.z < 700 ? 18 : 6); } plain();
   if (where === 'ice') { c.strokeStyle = '#ffffff'; for (let i = Math.floor((-200 - depth) / 170), n = 0; n < 12; i++, n++) { const z = i * 170 + depth; if (z < NEAR) continue; c.globalAlpha = .5 * clamp(1.1 - z / 1800); c.lineWidth = 2.6 * k(z); c.beginPath(); let p = (hash(i) - .5) * 520, q = z; for (let j = 0; j < 5; j++) { const o = ground(clamp(p, -EDGE, EDGE)); j ? c.lineTo(...at(o.x, o.y, q)) : c.moveTo(...at(o.x, o.y, q)); p += (hash(i * 7 + j) - .5) * 110; q += 26 + hash(i + j) * 30; } c.stroke(); } c.globalAlpha = 1; light(); const z = ((sweep * 900) % 5200) - 300; if (!still && z < 2600) pool(c, 0, z, EDGE, 70, '#ffffff', .4, 3); plain(); }
-  if (trail) { c.lineCap = 'butt'; let last = null; const w = where === 'night' || where === 'ice'; for (const d of trail.dots) { if (d) { const z = (s.tick - d.t) * DT * SPEED, q = at(d.x, d.y, z); if (last && z < FAR) { c.strokeStyle = `rgba(${C.trail},${(w ? .6 : .36) * clamp(1.1 - z / 2400)})`; c.lineWidth = 11 * k(z); c.beginPath(); c.moveTo(...last); c.lineTo(...q); c.stroke(); } last = q; } else last = null; } c.lineCap = 'round'; }
+  if (trail) { c.lineCap = 'butt'; let last = null; const w = where === 'night' || where === 'ice'; for (const d of trail.dots) { if (d) { const z = depth - d.t, q = at(d.x, d.y, z); if (last && z < FAR) { c.strokeStyle = `rgba(${C.trail},${(w ? .6 : .36) * clamp(1.1 - z / 2400)})`; c.lineWidth = 11 * k(z); c.beginPath(); c.moveTo(...last); c.lineTo(...q); c.stroke(); } last = q; } else last = null; } c.lineCap = 'round'; }
   for (const d of [-1, 1]) { const a = at(d * WALL, LIP, NEAR), b = at(d * WALL, LIP, FAR); c.fillStyle = C.edge; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0], b[1] + .8); c.lineTo(a[0], a[1] + 15); c.closePath(); c.fill(); }
   if (C.dark > .3) { light(); for (let i = 0; i < 18; i++) { const z = NEAR + (((i * 180 + depth) % 3240) + 3240) % 3240; if (z > 2600) continue; for (const d of [-1, 1]) { const [X, Y] = at(d * WALL, LIP, z), m = k(z), hot = .55 + .45 * Math.sin(sweep * 6 - i * .9); glow(c, X, Y, 46 * m, 46 * m, C.under ? '#5cf4ff' : C.edge, .35 + .5 * hot); } } plain(); }
 
@@ -129,7 +132,7 @@ export function drawScene(c, s, v, { me = place(s), look, fx, trail, time = 0, d
     else { light(); glow(c, wx, wy, 130 * grow, 130 * grow, '#fff0c8', .28); plain(); }
     const g0 = ground(s.p); if (!s.air && on) put(c, g0.x, -g0.y, 1, -g0.a / RAD, () => { const flat0 = clamp(1.25 - Math.abs(s.p) / (FLAT * 1.7)); if (where === 'ice' && !lite && flat0 > 0) { c.save(); c.globalAlpha = .16 * flat0; c.scale(1, -1); draw(c, poseOf(s, time), 0, -8, STAND * grow, { look, hold: holdOf(s) }); c.restore(); } oval(c, 0, 1, 50 * grow, 7 * grow, 'rgba(30,24,100,.34)', 0); });
     let hands; c.save(); c.translate(me.x, me.y); c.rotate(me.a * RAD); if (s.mode === 'fall' && s.rest < .6 && s.by !== 'slow') c.translate(0, -Math.sin(s.rest / .6 * Math.PI) * 40); hands = draw(c, poseOf(s, time), 0, 0, STAND * grow, { look, hold: holdOf(s) }); c.restore();
-    if (s.by && s.rest > .8) for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; put(c, me.x + hands.head[0] + Math.cos(a) * 30 * grow, me.y + hands.head[1] - 34 * grow + Math.sin(a) * 8, .8 * grow, a * 40, () => shape(c, 'M0 -9L2.600 -3L9 -2.600L4 1.600L5.600 8L0 4.400L-5.600 8L-4 1.600L-9 -2.600L-2.600 -3Z', '#ffe14d', 4)); }
+    if (s.by && s.rest > .6 && s.rest < UP) for (let i = 0; i < 3; i++) { const a = time * 4 + i * 2.1; put(c, me.x + hands.head[0] + Math.cos(a) * 30 * grow, me.y + hands.head[1] - 34 * grow + Math.sin(a) * 8, .8 * grow, a * 40, () => shape(c, 'M0 -9L2.600 -3L9 -2.600L4 1.600L5.600 8L0 4.400L-5.600 8L-4 1.600L-9 -2.600L-2.600 -3Z', '#ffe14d', 4)); }
     if (s.arm) { const cw = s.arm.dir === 'up' ? s.dir : -s.dir, q = me.a * RAD, X = me.x + Math.sin(q) * 48, Y = me.y - Math.cos(q) * 48; for (let n = 0; n < s.arm.n; n++) put(c, X, Y, 1 + n * .22, me.a, () => { c.scale(cw, 1); const d = 'M-52 -42A67 67 0 0 1 52 -42'; line(c, d, INK, 13); line(c, d, '#ffe14d', 7); shape(c, 'M64 -26L38 -36L62 -58Z', '#ffe14d', 5); }); }
   }
   things(z => z < 0); posts(z => z < 0); drift(NEAR, 0, 10, 1.25);

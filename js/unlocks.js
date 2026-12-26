@@ -5,7 +5,7 @@ export const PIPE_AT = { sunny: 0, ice: 3, storm: 7, night: 11 }, RIDER_AT = 15,
 export const ORDER = Object.keys(RIDERS), WHERE = Object.keys(PIPE_AT);
 
 // ok(s, j): s is the run so far, j the jump that was just landed, or null when it is about the whole run
-const has = (j, ...ids) => !!j && ids.every(id => j.grabs.includes(id)), ended = (s, j) => !j && !s.by && (s.mode === 'glide' || s.mode === 'over');
+const has = (j, ...ids) => !!j && ids.every(id => j.grabs.includes(id)), ended = (s, j) => !j && !s.stats.falls && (s.mode === 'glide' || s.mode === 'over');
 // The same missions for everyone, but with the tricks this rider knows
 export function missions(who, where) {
   const { up, down } = RIDERS[who], U = TRICKS[up][0], D = TRICKS[down][0], tank = who === 'tank';
@@ -18,7 +18,7 @@ export function missions(who, where) {
       tank ? ['Land a double flip', (s, j) => j?.flip?.n >= 2] : ['Land a frontflip with a 720', (s, j) => j?.flip?.dir === 'up' && j.spin >= 720]
     ],
     ice: [
-      ['Last the whole minute', ended],
+      ['Ride a whole minute without falling', ended],
       [`Land ${D} in a frontflip`, (s, j) => has(j, down) && j.flip?.dir === 'up'],
       ['Make 3 perfect jumps in a row', s => s.stats.perfectRow >= 3],
       [who === 'gerd' ? 'Land a Tea Break 720' : `Land ${U} in a 720`, (s, j) => has(j, up) && j.spin >= 720],
@@ -32,7 +32,7 @@ export function missions(who, where) {
       tank ? ['Land a double flip with a 720', (s, j) => j?.flip?.n >= 2 && j.spin >= 720] : who === 'yeti' ? [`Land ${D} in a 1080`, (s, j) => has(j, down) && j.spin >= 1080] : ['Land a 1440', (s, j) => j?.spin >= 1440]
     ],
     night: [
-      ['Last the whole minute', ended],
+      ['Ride a whole minute without falling', ended],
       ['Land 6 flips in one run', s => s.stats.flips >= 6],
       ['Make 4 perfect jumps in a row', s => s.stats.perfectRow >= 4],
       { billie: ['Land a backflip with a 1080', (s, j) => j?.flip?.dir === 'down' && j.spin >= 1080], tank: ['Land a triple flip', (s, j) => j?.flip?.n >= 3], gerd: ['Land a 1440', (s, j) => j?.spin >= 1440], yeti: ['Fly 13 m above the edge', (s, j) => j?.top >= 13] }[who],
@@ -50,7 +50,7 @@ export const did = (t, who, where, i) => t.stars.includes(`${who}.${where}.${i}`
 export const riderOpen = (t, who) => { const i = ORDER.indexOf(who); return i === 0 || count(t, ORDER[i - 1]) >= RIDER_AT; };
 export const pipeOpen = (t, who, where) => count(t, who) >= PIPE_AT[where];
 export const wearOpen = (t, who, id) => id === 'own' || count(t, who) >= WEAR_AT[id];
-// Missions that this moment completes. They count at once, also when the run ends in a fall
+// Missions that this moment completes. They count at once
 export function check(t, s, jump) { const got = []; missions(s.who, s.where).forEach(([text, ok], i) => { if (!did(t, s.who, s.where, i) && ok(s, jump)) { t.stars.push(`${s.who}.${s.where}.${i}`); got.push(text); } }); return got; }
 const after = (t, who) => { const n = ORDER[ORDER.indexOf(who) + 1]; return n || null; };
 const steps = (t, who) => [...WHERE.map(id => ({ kind: 'pipe', id, at: PIPE_AT[id] })), ...(after(t, who) ? [{ kind: 'rider', id: after(t, who), at: RIDER_AT }] : []), ...Object.entries(WEAR_AT).map(([id, at]) => ({ kind: 'outfit', id, at }))];
