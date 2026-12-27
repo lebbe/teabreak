@@ -1,7 +1,7 @@
 // Each rider has a journey of his own: four pipes with five missions each. A mission is a star, and it doesn't matter which pipe a star comes from.
-// Stars open the next pipe, clothes for this rider, and in the end the next rider. They never give points.
+// Stars open the next pipe and clothes for this rider. All stars together, from every rider, open the next rider. They never give points.
 import { RIDERS, PIPES, TRICKS } from './sim.js';
-export const PIPE_AT = { sunny: 0, ice: 3, storm: 7, night: 11 }, RIDER_AT = 15, WEAR_AT = { neon: 2, lumber: 5, bee: 8, tux: 10, pyjamas: 13, space: 16, disco: 18, gold: 20 };
+export const PIPE_AT = { sunny: 0, ice: 3, storm: 7, night: 11 }, RIDER_AT = { billie: 0, tank: 15, gerd: 35, yeti: 55 }, WEAR_AT = { neon: 2, lumber: 5, bee: 8, tux: 10, pyjamas: 13, space: 16, disco: 18, gold: 20 };
 export const ORDER = Object.keys(RIDERS), WHERE = Object.keys(PIPE_AT);
 
 // ok(s, j): s is the run so far, j the jump that was just landed, or null when it is about the whole run
@@ -47,16 +47,20 @@ export const tidy = t => ({ v: 5, stars: list(t?.stars, id => { const [who, wher
 export const empty = () => tidy(null);
 export const count = (t, who, where) => t.stars.filter(id => id.startsWith(where ? `${who}.${where}.` : `${who}.`)).length;
 export const did = (t, who, where, i) => t.stars.includes(`${who}.${where}.${i}`);
-export const riderOpen = (t, who) => { const i = ORDER.indexOf(who); return i === 0 || count(t, ORDER[i - 1]) >= RIDER_AT; };
+export const total = t => t.stars.length;
+export const riderOpen = (t, who) => total(t) >= RIDER_AT[who] || count(t, who) > 0; // whoever has ridden stays open
 export const pipeOpen = (t, who, where) => count(t, who) >= PIPE_AT[where];
 export const wearOpen = (t, who, id) => id === 'own' || count(t, who) >= WEAR_AT[id];
 // Missions that this moment completes. They count at once
 export function check(t, s, jump) { const got = []; missions(s.who, s.where).forEach(([text, ok], i) => { if (!did(t, s.who, s.where, i) && ok(s, jump)) { t.stars.push(`${s.who}.${s.where}.${i}`); got.push(text); } }); return got; }
-const after = (t, who) => { const n = ORDER[ORDER.indexOf(who) + 1]; return n || null; };
-const steps = (t, who) => [...WHERE.map(id => ({ kind: 'pipe', id, at: PIPE_AT[id] })), ...(after(t, who) ? [{ kind: 'rider', id: after(t, who), at: RIDER_AT }] : []), ...Object.entries(WEAR_AT).map(([id, at]) => ({ kind: 'outfit', id, at }))];
-export const opened = (t, who, before) => steps(t, who).filter(g => g.at > before && g.at <= count(t, who));
-// The next pipe or rider, and how many stars are missing. Clothes when that is all there is left
-export function ahead(t, who) { const n = count(t, who), left = steps(t, who).filter(g => g.at > n).sort((a, b) => a.at - b.at), g = left.find(g => g.kind !== 'outfit') || left[0]; return g && { ...g, need: g.at - n }; }
+const steps = who => [...WHERE.map(id => ({ kind: 'pipe', id, at: PIPE_AT[id] })), ...Object.entries(WEAR_AT).map(([id, at]) => ({ kind: 'outfit', id, at }))];
+// What came with the newest stars. before: how many stars this rider had then
+export const opened = (t, who, before) => { const n = count(t, who), all = total(t), then = all - (n - before); return [...ORDER.filter(id => RIDER_AT[id] > then && RIDER_AT[id] <= all && !count(t, id)).map(id => ({ kind: 'rider', id, at: RIDER_AT[id] })), ...steps(who).filter(g => g.at > before && g.at <= n)]; };
+// The next pipe, or the next rider, and how many stars are missing. Clothes when that is all there is left
+export function ahead(t, who) {
+  const n = count(t, who), left = steps(who).filter(g => g.at > n).sort((a, b) => a.at - b.at), pipe = left.find(g => g.kind === 'pipe'), id = ORDER.find(w => !riderOpen(t, w)); if (pipe) return { ...pipe, need: pipe.at - n };
+  if (id) return { kind: 'rider', id, at: RIDER_AT[id], need: RIDER_AT[id] - total(t) }; return left[0] && { ...left[0], need: left[0].at - n };
+}
 export const next = (t, who, where) => missions(who, where).find((m, i) => !did(t, who, where, i))?.[0] || '';
 // Where the journey goes after a run: on to what was just opened, or away from a pipe that has nothing more to give. null: the same pipe again
 export function onward(t, who, where, got = []) {

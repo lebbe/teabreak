@@ -32,8 +32,14 @@
     <p id="go">Touch to start</p>
     <button id="learn1">Tutorial</button>
   </section>
+  <section id="career" hidden>
+    <header><button class="home" aria-label="Main menu"></button></header>
+    <h2>Pick your career</h2>
+    <div id="cards"></div>
+    <button id="reset">Start all over</button>
+  </section>
   <section id="pick" hidden>
-    <header><button id="home" aria-label="Main menu"><svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13V24H11.500V17H16.500V24H22V13" fill="#ffe14d"/><path d="M3 14L14 4L25 14"/></svg></button><span><button id="tricks2">Tricks</button> <button id="clothes2">Clothes<span class="dot" id="dotC" hidden></span></button></span></header>
+    <header><button class="home" aria-label="Main menu"></button><span><button id="tricks2">Tricks</button> <button id="clothes2">Clothes<span class="dot" id="dotC" hidden></span></button></span></header>
     <h2>Pick a pipe</h2>
     <div id="pipes"></div>
   </section>
@@ -44,6 +50,7 @@
     <p id="skip">Touch to drop in now</p>
   </section>
   <section id="end" hidden>
+    <button class="home" aria-label="Main menu"></button>
     <button id="snap" aria-label="Share the picture"><img id="photo" alt=""><span id="badge"><svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17V4M9 8.500L14 3.500L19 8.500M7 13H5V24H23V13H21"/></svg></span></button>
     <p id="verdict"></p>
     <div id="trip" class="road"></div>
@@ -54,11 +61,10 @@
     <p id="tip"></p>
   </section>
   <div id="pause" hidden><div><h2>Paused</h2><div id="left"></div><button id="on">Go on</button><button id="tricks3">Tricks</button><button id="retry">Retry</button><button id="skipit">Skip tutorial</button><button id="mute2">Sound on</button><button id="out">Main menu</button></div></div>
-  <div id="top"><button id="riders">Riders<span class="dot" id="dotR" hidden></span></button><button id="clothes">Clothes<span class="dot" id="dotW" hidden></span></button><button id="tricks">Tricks</button></div>
+  <div id="top"><button id="clothes">Clothes<span class="dot" id="dotW" hidden></span></button><button id="tricks">Tricks</button></div>
   <button id="mute"></button>
   <section id="sheet" hidden>
     <h2 id="title"></h2><p id="sub"></p><div id="body"></div>
-    <button id="reset">Start all over</button>
     <button id="ready">Done</button>
   </section>
   <button id="update" hidden></button>

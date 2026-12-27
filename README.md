@@ -10,7 +10,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 - A run is one minute. Whoever falls gets up again, but has lost time, speed and the row of good landings.
 - **Hold and swipe sideways before the jump**: towards the wall he stays on the edge, away from it he throws himself out. Every rider has his own version, and the game has a manual.
 - The crowd asks for tricks. Doing them gives points.
-- Pick a pipe. Missions there give stars, and stars open the next pipe, clothes, and the next rider. They never give points.
+- Pick a pipe. Missions there give stars, and stars open the next pipe and clothes. All stars together open the next rider, at 15, 35 and 55. They never give points.
 
 Plain ES modules, no build step, no dependencies, client only.
 

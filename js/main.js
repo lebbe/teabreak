@@ -1,8 +1,8 @@
 import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES, METER } from './sim.js';
 import { drawScene, place, pace, raised, Effects, Trail, STAND, SPEED } from './scene.js';
 import { LOOKS, OUTFITS, dress, svg, POSES } from './figure.js';
-import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE } from './unlocks.js';
-import { STAR, POWER, road, filled, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
+import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE, ORDER } from './unlocks.js';
+import { STAR, POWER, road, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
 import { load, save, RULES } from './store.js';
 import { picture, show, share, holdTip, text, fonts } from './share.js';
 import { arrow, moment, hold } from './signs.js';
@@ -21,7 +21,7 @@ if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie'
 if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
 const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
-let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
+let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { outfit: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
 const half = () => typeof store.school === 'number', green = () => half() || !store.school && !store.done.stars.length; // the tutorial comes first: until it is done or skipped, that is where the first touch leads
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
@@ -40,8 +40,8 @@ function resize() {
 const all = document.documentElement; // the whole screen, also beside the game on a tablet
 all.addEventListener('pointerdown', e => {
   const on = state === 'pause' && e.target.closest('#on'); // the thumb that says go on is already holding
-  if (!on && (e.target.closest('button,#sheet,#end,#pick,#pause') || state === 'end' || state === 'pause' || state === 'lesson') || finger) return; sound.unlock();
-  if (on) resume(); if (state === 'start') return green() ? learn() : pick(); if (state === 'ready') dropIn(); if (state !== 'run') return;
+  if (!on && (e.target.closest('button,#sheet,#end,#pick,#career,#pause') || state === 'end' || state === 'pause' || state === 'lesson') || finger) return; sound.unlock();
+  if (on) resume(); if (state === 'start') return green() ? learn() : careers(); if (state === 'ready') dropIn(); if (state !== 'run') return;
   try { all.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
 });
 const WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -62,16 +62,23 @@ all.addEventListener('pointerup', lift); all.addEventListener('pointercancel', l
 all.addEventListener('contextmenu', e => { if (e.target !== $('photo')) e.preventDefault(); });
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === ' ' || ARROWS[e.key]) e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape' && !$('sheet').hidden) return $('ready').onclick(); if (e.key === 'Escape' && (state === 'run' || state === 'pause')) return state === 'run' ? pause() : resume();
-  if (e.key === ' ') { sound.unlock(); if (state === 'lesson') return $('lesson').querySelector('button').click(); if (!$('sheet').hidden) return; if (state === 'start') return green() ? learn() : pick(); else if (state === 'pick') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
+  if (e.key === ' ') { sound.unlock(); if (state === 'lesson') return $('lesson').querySelector('button').click(); if (!$('sheet').hidden) return; if (state === 'start') return green() ? learn() : careers(); else if (state === 'pick' || state === 'career') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
 addEventListener('keyup', e => { if (e.key === ' ' && state === 'run') input.release = true; });
 
-const only = (...ids) => { for (const id of ['start', 'pick', 'brief', 'hud', 'call', 'school', 'lesson', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
+const only = (...ids) => { for (const id of ['start', 'career', 'pick', 'brief', 'hud', 'call', 'school', 'lesson', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
 const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
   music.stop(); state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
-  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotR').hidden = !news.rider.length; $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
+  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
+// ---- who to ride with. A new rider keeps his padlock until one has seen it fall off, like the pipes ----
+const newcomers = () => ORDER.filter(who => riderOpen(store.done, who) && !store.met.includes(who)); if (!store.met) store.met = ORDER.filter(who => riderOpen(store.done, who));
+function careers(add = true) {
+  music.stop(); school = null; state = 'career'; finger = null; const list = $('cards'), fresh = newcomers(); list.classList.remove('awake'); list.innerHTML = riderList(store.done, store.who, id => mine(id).wear, fresh); only('career'); if (add) layer('career'); $('career').scrollTop = 0;
+  if (!fresh.length) return; const first = list.firstChild, here = () => list.firstChild === first && state === 'career'; void list.offsetWidth; list.classList.add('awake'); setTimeout(() => { if (here()) sound.play('unlock'); }, 500); setTimeout(() => { if (here()) { store.met.push(...fresh); save(store); } }, 1200);
+}
+$('cards').onclick = e => { const b = e.target.closest('[data-rider]'); if (!b) return; if (b.classList.contains('shut')) return no(b); store.who = b.dataset.rider; if (!store.met.includes(store.who)) store.met.push(store.who); save(store); sound.unlock(); sound.play('arm'); pick(); };
 function pick(add = true) {
   music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
   $('pipes').innerHTML = pipeList(t, who, store.bests, unseen(who)); $('pipes').classList.remove('awake'); only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
@@ -141,7 +148,7 @@ const pause = () => { if (state === 'run') { if (s.held) input.press = false; st
 const leave = () => { announce(opened(store.done, s.who, stars), s.who); save(store); };
 $('skipit').onclick = () => graduate('skipped'); $('learn1').onclick = () => learn(); $('learn2').onclick = () => { if (!early()) learn(); };
 $('stop').onclick = pause; $('on').onclick = resume; $('retry').onclick = () => { leave(); ready(); }; $('out').onclick = () => { leave(); home(); };
-addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state === 'pick' || school && green()) home(); else if (state !== 'start') pick(false); }); // the phone's back button pauses, then leaves
+addEventListener('popstate', () => { if (!$('sheet').hidden) return closeSheet(); if (state === 'run') { layer('play'); pause(); } else if (state === 'pick') careers(false); else if (state === 'career' || school && green()) home(); else if (state !== 'start') pick(false); }); // the phone's back button pauses, then leaves
 document.addEventListener('visibilitychange', () => { sound.rest(document.hidden); if (document.hidden) pause(); });
 
 // ---- learning by doing: one thing at a time, and each only until it has been done ----
@@ -170,43 +177,43 @@ function showCall() {
   const box = (when, list) => { list = list.filter(Boolean); return list.length ? `<div class="box ${when}${when === now ? ' now' : ''}">${moment(when)}<div>${list.map(([t, d, ok, on]) => `<span class="it${ok ? ' ok' : ''}">${t[0].toUpperCase() + t.slice(1)}${ok ? TICK : arrow(d) + (on ? hold : '')}</span>`).join('')}</div></div>` : ''; };
   const html = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div class="boxes">${box('snow', snow)}${box('air', air)}</div>`; $('call').hidden = false; if (html === shown) return; shown = html; $('call').innerHTML = html; $('call').classList.toggle('last', c.left < 2); headroom();
 }
+const HOUSE = '<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13V24H11.500V17H16.500V24H22V13" fill="#ffe14d"/><path d="M3 14L14 4L25 14"/></svg>';
 const TICK = '<svg class="way" viewBox="-13 -13 26 26" fill="none" stroke="#168a4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-8 1L-2 7L9 -7"/></svg>';
 // ---- after a run: what came of it, how far it brought him, and one big button for what comes next ----
-function announce(got, who) { for (const g of got) if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`); }
+function announce(got, who) { for (const g of got) if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`); }
 async function finish() {
   state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars), on = onward(t, who, s.where, got); if (best) store.bests[s.where] = s.score;
   announce(got, who);
-  if (on?.fresh) go(on); save(store); // the new place is the next stop, also if the game is closed now
+  if (on?.fresh && on.kind === 'pipe') go(on); save(store); // the new place is the next stop, also if the game is closed now
   const c = await picture(s, { look: look(), depth, trail, where: s.where === 'sunny' ? '' : s.pipe.name }); if (s !== run || state !== 'over') return; shot = c; show($('photo'), c); $('photo').alt = `${num(s.score)} points. Can you beat me?`;
   $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
   const big = got.find(g => g.kind === 'rider') || got.find(g => g.kind === 'pipe'), m = next(t, who, s.where);
   $('got').innerHTML = doneNow.map(q => `<div class="star">${STAR}<span>${q}</span></div>`).join('') + (big ? `<div class="big"><span class="pic">${big.kind === 'pipe' ? pipePic(big.id) : face(dress(big.id, 'own'))}</span><span>${big.kind === 'pipe' ? `The ${PIPES[big.id].name} is open!` : `${RIDERS[big.id].name} wants to ride!`}<small>${big.kind === 'pipe' ? PIPES[big.id].what : POWER[big.id]}</small></span></div>` : '')
     + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
-  $('trip').innerHTML = road(t, who, s.where, { from: stars, fresh: got.map(g => g.id) });
+  $('trip').innerHTML = road(t, who, s.where, got.map(g => g.id));
   music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
-  requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('trip').querySelector('.line i'); if (i) i.style.width = `${filled(who, count(t, who))}%`; }));
 }
-function go(o) { if (o.kind === 'rider') { store.who = o.id; news.rider = news.rider.filter(id => id !== o.id); } else mine().where = o.id; save(store); }
+function go(o) { mine().where = o.id; save(store); }
 const early = () => performance.now() - endAt < 450; // not by the same tap that ended the run
-$('again').onclick = () => { if (early()) return; sound.unlock(); pick(); };
+$('again').onclick = () => { if (early()) return; sound.unlock(); if (newcomers().length) careers(); else pick(); };
 $('snap').onclick = async () => { if (early()) return; const r = await share(shot, text(s)); if (r) { $('tip').textContent = r; setTimeout(() => { $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; }, 2600); } }; // the picture is what one shares, so the picture is the button
 
 // ---- the journey on the first screen, and three small sheets: missions, riders, clothes ----
 const no = b => { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); sound.play('stand'); };
-function travel(e, after) { const b = e.target.closest('[data-pipe],[data-rider],[data-wear]'); if (!b) return; if (b.classList.contains('shut')) return no(b); const { pipe, rider, wear } = b.dataset; if (pipe) mine().where = pipe; if (rider) { store.who = rider; news.rider = news.rider.filter(id => id !== rider); } if (wear) mine().wear = wear; save(store); sound.unlock(); sound.play('arm'); after(); }
+function travel(e, after) { const b = e.target.closest('[data-pipe],[data-wear]'); if (!b) return; if (b.classList.contains('shut')) return no(b); const { pipe, wear } = b.dataset; if (pipe) mine().where = pipe; if (wear) mine().wear = wear; save(store); sound.unlock(); sound.play('arm'); after(); }
 $('pipes').onclick = e => travel(e, ready);
 let open = '', still = () => {}; // still(): stops the pictures in the manual
 function sheet(kind) {
-  still(); still = () => {}; open = kind; const t = store.done, who = store.who; $('title').textContent = kind === 'riders' ? 'Riders' : kind === 'tricks' ? `${RIDERS[who].name}'s tricks` : `Clothes for ${RIDERS[who].name}`; $('sub').textContent = kind === 'clothes' ? `${count(t, who)} stars so far` : '';
-  $('body').innerHTML = kind === 'tricks' ? manual(who, look0()) : kind === 'riders' ? riderList(t, who, id => mine(id).wear, news.rider) : wearList(t, who, mine().wear, news.outfit.filter(id => id.endsWith('.' + who)).map(id => id.split('.')[0]));
-  $('reset').hidden = kind !== 'riders'; if ($('sheet').hidden) { $('sheet').hidden = false; $('sheet').scrollTop = 0; layer('sheet'); }
+  still(); still = () => {}; open = kind; const t = store.done, who = store.who; $('title').textContent = kind === 'tricks' ? `${RIDERS[who].name}'s tricks` : `Clothes for ${RIDERS[who].name}`; $('sub').textContent = kind === 'clothes' ? `${count(t, who)} stars so far` : '';
+  $('body').innerHTML = kind === 'tricks' ? manual(who, look0()) : wearList(t, who, mine().wear, news.outfit.filter(id => id.endsWith('.' + who)).map(id => id.split('.')[0]));
+  if ($('sheet').hidden) { $('sheet').hidden = false; $('sheet').scrollTop = 0; layer('sheet'); }
   if (kind === 'tricks') still = move($('body'), who, look0());
 }
-function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'riders') news.rider = []; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pause') return; if (state === 'pick') pick(false); else home(); }
+function closeSheet() { still(); still = () => {}; $('sheet').hidden = true; if (open === 'clothes') news.outfit = news.outfit.filter(id => !id.endsWith('.' + store.who)); if (state === 'pause') return; if (state === 'pick') pick(false); else home(); }
 $('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(); else closeSheet(); };
-$('body').onclick = e => e.target.closest('#learn3') ? learn() : travel(e, () => open === 'riders' ? $('ready').onclick() : sheet(open));
-$('riders').onclick = () => sheet('riders'); $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); $('home').onclick = home; $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
+$('body').onclick = e => e.target.closest('#learn3') ? learn() : travel(e, () => sheet(open));
+$('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); for (const b of document.querySelectorAll('.home')) { b.innerHTML = HOUSE; b.onclick = () => { if (state !== 'end' || !early()) home(); }; } $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
 $('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
 const speaker = () => { sound.mute(!!store.muted); $('mute2').textContent = store.muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
@@ -223,7 +230,7 @@ function paint(u) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
-  if (state === 'pick') { if (todraw.length) preview(todraw.shift()); else if (!$('pipes').classList.contains('awake')) awake(); return; } // one for each frame, then nothing
+  if (state === 'career') return; if (state === 'pick') { if (todraw.length) preview(todraw.shift()); else if (!$('pipes').classList.contains('awake')) awake(); return; } // one for each frame, then nothing
   if (state === 'ready') { const n = Math.ceil(4 - wait); wait += dt; const m = Math.ceil(4 - wait); if (m <= 0) dropIn(); else if (m !== n) tell(m); }
   if (state === 'run') {
     if (gap > .001 && gap < .2) { slow = slow * .985 + (gap > .027 ? .015 : 0); if (slow > .6 && !lite) { lite = true; resize(); } } // a phone that can't keep up gets fewer flakes and softer edges
