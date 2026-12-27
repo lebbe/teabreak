@@ -109,7 +109,8 @@ export class Conductor {
   open(f, soon) { this.cut.frequency.cancelScheduledValues(0); this.cut.frequency.setTargetAtTime(f, this.ac.currentTime, soon); }
   loud(v) { this.level.gain.cancelScheduledValues(0); this.level.gain.setTargetAtTime(v, this.ac.currentTime, .2); }
 }
-const AHEAD = .14, OPEN = 19000, FAR = 520, NEAR = 1300; let leader = null, timer = 0;
+// Notes are handed over well ahead of time, so that a slow moment on the screen is not heard
+const AHEAD = .8, OPEN = 19000, FAR = 520, NEAR = 1300; let leader = null, timer = 0;
 function ask(line, where) { if (!line) return; if (!leader) { leader = new Conductor(line.ac, line.out); timer = setInterval(() => leader.until(leader.ac.currentTime + AHEAD), 40); } leader.ask(where); }
 // The countdown is heard through a half-open door, whatever plays. It opens when he drops in
 export function start(line, where) { ask(line, where); leader?.open(NEAR, .25); leader?.loud(1); }

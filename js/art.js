@@ -1,7 +1,8 @@
 // Small drawing kit: SVG path strings, thick outlines, flat colours. The same strings work on a canvas (Path2D) and in an <svg>.
 export const INK = '#1c1235', R = Math.PI / 180;
-const kept = new Map();
-export const P = d => { let p = kept.get(d); if (!p) { if (kept.size > 900) kept.clear(); kept.set(d, p = new Path2D(d)); } return p; };
+// Paths are kept, so that they are read only once. Many are used in one frame and never again, so when it is full, only those used lately live on
+let kept = new Map(), before = new Map();
+export const P = d => { let p = kept.get(d); if (!p) { if (kept.size > 1500) { before = kept; kept = new Map(); } kept.set(d, p = before.get(d) || new Path2D(d)); } return p; };
 export const shape = (c, d, f, w = 5) => { const p = P(d); if (w) { c.lineWidth = w; c.strokeStyle = INK; c.stroke(p); } if (f) { c.fillStyle = f; c.fill(p); } };
 export const flat = (c, d, f) => shape(c, d, f, 0);
 export const line = (c, d, s, w) => { c.lineWidth = w; c.strokeStyle = s; c.stroke(P(d)); };

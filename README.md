@@ -24,6 +24,7 @@ npm test
 | `js/sim.js` | The rules. No drawing, no clock, no chance |
 | `js/unlocks.js` | Missions, stars and the journey |
 | `js/scene.js` | The four pipes: light and weather |
+| `js/stamps.js` | A fixed number of small pictures that are drawn once and used again: people, trees |
 | `js/crowd.js` | The people along the pipe, and how they react |
 | `js/people.js` | Makes the people: chances for age, sex, hair, clothes and the rest. Every run has its own town |
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |

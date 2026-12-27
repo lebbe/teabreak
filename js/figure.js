@@ -2,6 +2,7 @@
    0,0 is the ground between the feet, y is negative upwards, the figure is about 200 units tall.
    A pose is a flat list of numbers, so any two poses can be mixed. Angles are degrees.
    turn: 0 faces us, 80 faces screen right, -80 screen left. L and R are the sides of the SCREEN when it faces us. */
+import { P } from './art.js';
 const LINE = '#1c1235', RAD = Math.PI / 180, W = 4.4, n = v => Math.round(v * 100) / 100;
 export const TALL = 200;
 
@@ -254,10 +255,10 @@ export function build(pose, { look = LOOKS.mia, hold = {} } = {}) {
 // Feet at x,y. Returns where the hands, head and hips are on the canvas you draw on.
 export function draw(c, pose, x, y, height, opt) {
   const { parts, at } = build(pose, opt), k = height / TALL; c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = c.lineCap = 'round';
-  for (const o of parts) { c.save(); c.transform(...o.m); const q = path(o.d); if (o.s) { c.strokeStyle = o.s; c.lineWidth = o.w; c.stroke(q); } if (o.f) { c.fillStyle = o.f; c.fill(q); } c.restore(); }
+  for (const o of parts) { c.save(); c.transform(...o.m); const q = P(o.d); if (o.s) { c.strokeStyle = o.s; c.lineWidth = o.w; c.stroke(q); } if (o.f) { c.fillStyle = o.f; c.fill(q); } c.restore(); }
   c.restore(); return Object.fromEntries(Object.entries(at).map(([id, [u, v]]) => [id, [x + u * k, y + v * k]]));
 }
-const kept = new Map(), path = d => { let q = kept.get(d); if (!q) { if (kept.size > 1500) kept.clear(); kept.set(d, q = new Path2D(d)); } return q; };
+
 // The same drawing as SVG, for icons, share images and pages
 export function svg(pose, opt = {}) {
   const [x, y, w, h] = opt.box || [-90, -215, 180, 230];

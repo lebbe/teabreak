@@ -2,6 +2,7 @@
 // Each person in each mood is drawn once and kept as a small picture, so that a whole crowd costs next to nothing.
 import { LIE } from './sim.js';
 import { person as born } from './people.js';
+import { Stamps } from './stamps.js';
 import { INK, shape, flat, line, oval } from './art.js';
 // Where the hands are and what the face does in each mood: left x, y, right x, y (a body 100 tall)
 const MOODS = {
@@ -60,15 +61,17 @@ function person(c, P, mood, dim) {
 function dog(c, P, mood, dim) { const fur = dim(P.fur), ear = dim(P.fur === '#3a3340' ? '#5a5064' : '#8a5530'), glad = mood !== 'watch' && mood !== 'chat' && mood !== 'ouch'; line(c, glad ? 'M-15 -20Q-27 -30 -23 -40' : 'M-15 -18Q-26 -18 -27 -26', INK, 9); line(c, glad ? 'M-15 -20Q-27 -30 -23 -40' : 'M-15 -18Q-26 -18 -27 -26', fur, 4.5); for (const x of [-11, -4, 8, 14]) shape(c, `M${x - 3} -14H${x + 3}V1H${x - 3}Z`, fur, 3); shape(c, 'M-17 -26Q0 -32 17 -28Q21 -14 15 -11H-15Q-20 -16 -17 -26Z', fur, 3.4); shape(c, 'M8 -31Q15 -27 22 -31L21 -25Q14 -21 8 -25Z', dim(P.collar), 2.6); oval(c, 16, -40, 11, 10.5, fur, 3.4); for (const s of [-1, 1]) shape(c, `M${16 + s * 7} -49Q${16 + s * 17} -50 ${16 + s * 14} -34Q${16 + s * 9} -36 ${16 + s * 7} -49Z`, ear, 3); oval(c, 17, -36, 5.5, 4.4, dim('#ffe9cf'), 0); oval(c, 17, -38.5, 2.4, 1.8, INK, 0); if (glad) { shape(c, 'M13.500 -34H20.500Q20 -27 17 -27Q14 -27 13.500 -34Z', '#ff7a8c', 1.8); } else line(c, 'M14 -33.500Q17 -31.500 20 -33.500', INK, 1.8); for (const x of [12, 21]) oval(c, x, -42.5, 1.7, 2.2, INK, 0); }
 
 // ---- who stands where, and the pictures that are kept: sharp ones for those close by, small ones for the rest ----
-const X = 44, UP = 132, DOWN = 7, folk = new Map(), near = new Map(), far = new Map(); let town = -1;
+const X = 44, UP = 132, DOWN = 7, folk = new Map(), near = new Stamps(150, X * 2, UP + DOWN, 1.7), far = new Stamps(620, X * 2, UP + DOWN, .85); let town = -1;
 const keep = (map, key, max, make) => { let v = map.get(key); if (!v) { if (map.size >= max) map.delete(map.keys().next().value); map.set(key, v = make()); } return v; };
 const who = n => keep(folk, n, 900, () => born(town, n));
 // Drawing a new picture takes time, so only a few are made for each frame. The others keep the face they had a moment longer
 let left = 0; const latest = new Map();
-function sprite(n, P, mood, tint, dim, close) {
-  const map = close ? near : far, key = `${n}${mood}${tint}`; if (!map.has(key)) { const old = latest.get(n); if (left <= 0 && old) return old; left--; }
-  const g = keep(map, key, close ? 150 : 620, () => { const res = close ? 1.7 : .85, q = document.createElement('canvas'); q.width = Math.ceil(X * 2 * res); q.height = Math.ceil((UP + DOWN) * res); const c = q.getContext('2d'); c.scale(res, res); c.translate(X, UP); c.lineJoin = c.lineCap = 'round'; P.dog ? dog(c, P, mood, dim) : person(c, P, mood, dim); return q; });
-  if (latest.size > 400) latest.clear(); latest.set(n, g); return g;
+const PLAIN = { clapB: 'clapA', chat: 'watch', point: 'awe' }; // far away nobody sees the difference
+function sprite(n, P, mood, tint, dim, size) {
+  const set = size > .62 ? near : far; if (size < .4) mood = PLAIN[mood] || mood; const key = `${n} ${mood} ${tint}`;
+  if (!set.has(key)) { const old = latest.get(n); if (left <= 0 && old?.set.has(old.key)) return old.set.get(old.key); left--; }
+  if (latest.size > 400) latest.clear(); latest.set(n, { set, key });
+  return set.get(key, c => { c.translate(X, UP); if (P.dog) dog(c, P, mood, dim); else person(c, P, mood, dim); });
 }
 export function visit(t, most = 4) { left = most; if (t !== town) { town = t; for (const m of [folk, near, far, latest]) m.clear(); } } // another town, other people. Called once for each frame
 
@@ -82,6 +85,6 @@ export function moodOf(b, h, time) { // h: 0..1, the same for a person every tim
 // Number n at X,Y (feet), m times the size. to: where he is on the canvas, for the eyes to follow
 export function fan(c, n, X0, Y0, m, { b, h, time, to, tint, dim }) {
   const P = who(n), mood = moodOf(b, h, time), k = P.h * m, lively = mood === 'cheer' ? Math.abs(Math.sin(time * (8 + h * 3) + h * 30)) * 15 : mood === 'clapA' || mood === 'clapB' ? Math.abs(Math.sin(time * 7 + h * 30)) * 3 : 0, sway = Math.sin(time * (1.1 + h) + h * 20) * (mood === 'cheer' ? .09 : .025);
-  oval(c, X0 + 3 * k, Y0, 19 * k, 5 * k, 'rgba(20,14,60,.24)', 0); c.save(); c.translate(X0, Y0 - lively * k); c.rotate(sway); c.scale(k, k * (1 + Math.sin(time * 2.2 + h * 30) * .008)); c.drawImage(sprite(n, P, mood, tint, dim, k > .62), -X, -UP, X * 2, UP + DOWN);
+  oval(c, X0 + 3 * k, Y0, 19 * k, 5 * k, 'rgba(20,14,60,.24)', 0); c.save(); c.translate(X0, Y0 - lively * k); c.rotate(sway); c.scale(k, k * (1 + Math.sin(time * 2.2 + h * 30) * .008)); c.drawImage(sprite(n, P, mood, tint, dim, k), -X, -UP, X * 2, UP + DOWN);
   if (!P.dog && !P.shades && mood !== 'ouch') { const dx = to.x - X0, dy = to.y - (Y0 - 80 * k), d = Math.hypot(dx, dy) || 1; c.fillStyle = INK; for (const q of [-1, 1]) { c.beginPath(); c.arc(q * P.gap + dx / d * 1.5, -82.5 + dy / d * 1.7, 1.9 * P.eye, 0, 7); c.fill(); } } c.restore();
 }
