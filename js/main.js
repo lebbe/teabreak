@@ -5,7 +5,7 @@ import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward,
 import { STAR, POWER, road, filled, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
 import { load, save, RULES } from './store.js';
 import { picture, show, share, holdTip, text, fonts } from './share.js';
-import { arrow, moment } from './signs.js';
+import { arrow, moment, hold } from './signs.js';
 import { manual, picture as still1, play as move } from './manual.js';
 import { VERSION, newer, update } from './version.js';
 import * as sound from './sound.js';
@@ -142,7 +142,7 @@ document.addEventListener('visibilitychange', () => { sound.rest(document.hidden
 const WHY = { early: 'You let go too early', slow: 'Too slow for that flip', flip: 'The flip was not finished', spin: 'The spin was not finished', grab: 'Still busy when landing', out: 'That trick needs more speed', tired: 'Held on too long' };
 function react(e) {
   const at = place(s); sound.play(e.type, e); if (school && e.type === 'land' && s.stats.height) fx.say(`${(lastTop || 0).toFixed(1)} m`, '', '#fff', .9); if (e.type === 'pleased') { glad = time + 1; $('call').classList.add('glad'); }
-  if (e.type === 'arm' && e.n > 1) fx.say(e.n > 2 ? 'Triple!' : 'Double!', '', '#ffe14d', .8);
+  if (e.type === 'more') fx.say(e.n > 2 ? 'Triple!' : 'Double!', '', '#ffe14d', .8);
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `${school ? '' : `+${num(e.pts)}`}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
   if (e.type === 'trick') mission(reached(s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', school ? '' : `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(reached(s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(reached(s, null)); }
@@ -158,9 +158,9 @@ let shown = '', lastTop = 0;
 function showCall() {
   const c = s.call; if (state === 'run' && time < glad) return; $('call').classList.remove('glad'); $('call').classList.toggle('low', !!school); if (!c || state !== 'run' && state !== 'pause') { $('call').hidden = true; if (shown) headroom(); shown = ''; return; }
   const flips = ['', 'Double ', 'Triple '], a = s.air, arm = s.arm || s.flipNext, dir = a ? -a.side : s.dir, side = d => d > 0 ? 'right' : 'left', now = a || s.hang ? 'air' : 'snow', did = id => !!a && (a.did.includes(id) || a.grab?.id === id || a.next === id || a.wait === id);
-  const snow = [c.stunt && [TRICKS[s.me[c.stunt]][0], side(c.stunt === 'wall' ? dir : -dir), arm?.dir === c.stunt || (c.stunt === 'wall' ? s.hang : a?.out)], c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir, [arm, a?.flip].some(f => f?.dir === c.flip.dir && f.n >= c.flip.n), c.flip.n]];
-  const air = [c.spin && [String(c.spin), 'side', a?.spin?.goal >= c.spin], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down', did(g)])];
-  const box = (when, list) => { list = list.filter(Boolean); return list.length ? `<div class="box ${when}${when === now ? ' now' : ''}">${moment(when)}<div>${list.map(([t, d, ok, n = 1]) => `<span class="it${ok ? ' ok' : ''}">${t[0].toUpperCase() + t.slice(1)}${ok ? TICK : arrow(d).repeat(n)}</span>`).join('')}</div></div>` : ''; };
+  const snow = [c.stunt && [TRICKS[s.me[c.stunt]][0], side(c.stunt === 'wall' ? dir : -dir), arm?.dir === c.stunt || (c.stunt === 'wall' ? s.hang : a?.out)], c.flip && [`${flips[c.flip.n - 1]}${c.flip.dir === 'up' ? 'frontflip' : 'backflip'}`, c.flip.dir, [arm, a?.flip].some(f => f?.dir === c.flip.dir && f.n >= c.flip.n), c.flip.n > 1]];
+  const air = [c.spin && [String(c.spin), 'side', a?.spin?.goal >= c.spin, c.spin > 360], ...c.grabs.map(g => [TRICKS[g][0], s.me.up === g ? 'up' : 'down', did(g)])];
+  const box = (when, list) => { list = list.filter(Boolean); return list.length ? `<div class="box ${when}${when === now ? ' now' : ''}">${moment(when)}<div>${list.map(([t, d, ok, on]) => `<span class="it${ok ? ' ok' : ''}">${t[0].toUpperCase() + t.slice(1)}${ok ? TICK : arrow(d) + (on ? hold : '')}</span>`).join('')}</div></div>` : ''; };
   const html = `<small>${c.left > 1 ? 'The crowd wants' : 'Last chance'}</small><div class="boxes">${box('snow', snow)}${box('air', air)}</div>`; $('call').hidden = false; if (html === shown) return; shown = html; $('call').innerHTML = html; $('call').classList.toggle('last', c.left < 2); headroom();
 }
 const TICK = '<svg class="way" viewBox="-13 -13 26 26" fill="none" stroke="#168a4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-8 1L-2 7L9 -7"/></svg>';
