@@ -198,11 +198,15 @@ async function finish() {
   $('verdict').textContent = best ? (old ? `New best! It was ${num(old)}` : 'First score to beat!') : old > s.score ? `${num(old - s.score)} short of your best` : s.score ? 'Same as your best' : 'No points this time';
   const big = got.find(g => g.kind === 'rider') || got.find(g => g.kind === 'pipe'), m = next(t, who, s.where);
   $('got').innerHTML = doneNow.map(q => `<div class="star">${STAR}<span>${q}</span></div>`).join('') + (big ? `<div class="big"><span class="pic">${big.kind === 'pipe' ? pipePic(big.id) : face(dress(big.id, 'own'))}</span><span>${big.kind === 'pipe' ? `The ${PIPES[big.id].name} is open!` : `${RIDERS[big.id].name} wants to ride!`}<small>${big.kind === 'pipe' ? PIPES[big.id].what : POWER[big.id]}</small></span></div>` : '')
-    + got.filter(g => g.kind === 'outfit').map(g => `<div>${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span></div>`).join('');
+    + got.filter(g => g.kind === 'outfit').map(g => `<button data-put="${g.id}">${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span><em></em></button>`).join(''); before = mine().wear; worn();
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
   $('trip').innerHTML = road(t, who, s.where, got.map(g => g.id));
-  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; if (got.length) sound.play('unlock'); check();
+  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; $('version').hidden = $('end').scrollHeight > $('end').clientHeight + 8; if (got.length) sound.play('unlock'); check();
 }
+// A new outfit on the end screen: a tap puts it on, and one more takes it off again
+let before = 'own';
+function worn() { for (const b of $('got').querySelectorAll('[data-put]')) { const on = b.dataset.put === mine().wear; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('em').innerHTML = on ? `On ${TICK}` : 'Put on'; } }
+$('got').onclick = e => { const id = e.target.closest('[data-put]')?.dataset.put; if (!id || early()) return; mine().wear = mine().wear === id ? before : id; news.outfit = news.outfit.filter(q => q !== `${id}.${store.who}`); save(store); sound.unlock(); sound.play('arm'); worn(); };
 function go(o) { mine().where = o.id; save(store); }
 const early = () => performance.now() - endAt < 450; // not by the same tap that ended the run
 $('again').onclick = () => { if (early()) return; sound.unlock(); if (newcomers().length) careers(); else pick(); };
