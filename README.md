@@ -29,7 +29,7 @@ npm test
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
 | `js/cover.js` | The picture on the title screen: the pipe, the mountains, a rider and his line, from morning to night |
 | `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
-| `js/music.js` | One song for each pipe and a theme for the title and the menus: chords, melody and drums as text, played live |
+| `js/music.js` | One song for each pipe and a theme for the menus, all in one tempo and on one count: a new song waits for the phrase to end |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |

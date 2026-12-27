@@ -1,5 +1,5 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
-import { SONGS, THEME, FORM, line, part, menu, start, go, far, quiet, stop, playing } from '../js/music.js'; import { PIPES } from '../js/sim.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; 
+import { SONGS, THEME, BPM, PHRASE, Conductor, FORM, line, part, menu, start, go, far, quiet, stop, playing } from '../js/music.js'; import { PIPES } from '../js/sim.js';
 const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 test('every pipe has its own song, and every bar adds up', () => {
   assert.deepEqual(Object.keys(SONGS), Object.keys(PIPES)); const seen = new Set();
@@ -9,13 +9,12 @@ test('every pipe has its own song, and every bar adds up', () => {
       const root = KEYS.indexOf(s.chords[i % 4]), on = l.filter(q => [0, 3, 4, 7].includes((KEYS.indexOf(q.name.slice(0, -1)) - root + 12) % 12) || q.name === 'r').reduce((n, q) => n + q.len, 0); assert.ok(on >= 8, `${id} bar ${i + 1}: ${on}`); }); }
   assert.equal(seen.size, 4);
 });
-test('the song lasts the whole minute and goes on after it', () => { const bars = FORM.reduce((n, f) => n + f[0], 0); for (const s of Object.values(SONGS)) assert.ok(bars * 240 / s.bpm > 60); assert.equal(part(0).who, FORM[0][1]); assert.equal(part(bars).who, FORM[1][1]); for (let b = 0; b < 300; b++) assert.ok(part(b)); });
-test('the four songs are as they were', () => assert.equal(createHash('sha256').update(JSON.stringify([SONGS, FORM])).digest('hex').slice(0, 16), '0560e4af2e0c4cb1'));
+test('the song lasts the whole minute and goes on after it', () => { const bars = FORM.reduce((n, f) => n + f[0], 0); assert.ok(bars * 240 / BPM > 60); assert.equal(part(0).who, FORM[0][1]); assert.equal(part(bars).who, FORM[1][1]); for (let b = 0; b < 300; b++) assert.ok(part(b)); });
 test('the menu theme is a song of its own: bars add up, and the melody rests on the chords', () => {
-  assert.ok(!('menu' in SONGS)); for (const s of Object.values(SONGS)) assert.notEqual(s.bpm, THEME.bpm);
+  assert.ok(!('menu' in SONGS));
   for (const [id, { chords, tune }] of Object.entries(THEME.tunes)) { assert.equal(chords.length, tune.length, id);
     tune.forEach((bar, i) => { const l = line(bar), root = KEYS.indexOf(chords[i]), at = `${id} bar ${i + 1}`; assert.ok(root >= 0, at); assert.equal(l.reduce((n, q) => n + q.len, 0), 16, at); assert.ok(l.every(q => q.name === 'r' || q.f > 300 && q.f < 1200), at);
-      const tones = [0, chords[i] === 'D' ? 3 : 4, 7].map(n => (n + root) % 12), key = q => KEYS.indexOf(q.name.slice(0, -1)); // F major, so D is minor
+      const tones = [0, chords[i] === 'B' ? 3 : 4, 7].map(n => (n + root) % 12), key = q => KEYS.indexOf(q.name.slice(0, -1)); // D major, so B is minor
       assert.ok(l.filter(q => q.name === 'r' || tones.includes(key(q))).reduce((n, q) => n + q.len, 0) >= 8, at);
       for (const q of l) if (q.f && [0, 4, 8, 12].some(b => b >= q.at && b < q.at + q.len)) assert.ok(!tones.some(n => [1, 11].includes((key(q) - n + 12) % 12)), `${at}: ${q.name} rubs`); }); }
 });
@@ -26,3 +25,15 @@ test('the theme is long, varied and has holes, and loops into the bar after the 
   const share = bars.filter(sings).length / all; assert.ok(share > .5 && share < .8, `${share}`); assert.deepEqual(part(all, form), part(once, form)); for (let b = 0; b < 500; b++) assert.ok(part(b, form));
 });
 test('without sound the music does nothing', () => { menu(undefined); start(undefined, 'sunny'); go(); far(true); quiet(true); stop(); assert.equal(playing(), null); });
+
+test('one count through every change of song: it waits for the end of the phrase, and never skips or repeats a beat', () => {
+  const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }), node = () => ({ connect: n => n, disconnect() {}, start() {}, stop() {}, gain: param(), frequency: param(), detune: param(), Q: param(), delayTime: param(), threshold: param(), ratio: param(), release: param() });
+  const ac = { currentTime: 0, sampleRate: 800, createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) }; for (const k of ['Gain', 'BiquadFilter', 'DynamicsCompressor', 'Oscillator', 'WaveShaper', 'Delay', 'BufferSource']) ac['create' + k] = node;
+  const real = globalThis.setTimeout; globalThis.setTimeout = () => 0; const six = 60 / BPM / 4, c = new Conductor(ac, node()), log = [];
+  const run = seconds => { for (const end = ac.currentTime + seconds; ac.currentTime < end; ac.currentTime += .04) { const n0 = c.next, b0 = c.band, s0 = b0?.step; c.until(ac.currentTime + .14); if (c.band !== b0) log.push({ where: c.band.where, from: b0 && s0 + Math.round((c.next - n0) / six) - (c.band.step - (c.band.song.form ? THEME.form[0][0] * 16 : 0)), old: b0 }); assert.ok(Math.abs((c.next - .06) / six - Math.round((c.next - .06) / six)) < 1e-6); } };
+  try {
+    c.ask('menu'); run(9.3); c.ask('ice'); run(8); assert.equal(c.band.where, 'ice'); run(5); c.ask('menu'); run(1); c.ask('ice'); run(20); assert.equal(c.band.where, 'ice', 'back before the phrase was over: the song just goes on');
+    for (const w of ['menu', 'storm', 'menu', 'night', 'menu', 'sunny', 'menu']) { run(3.7); c.ask(w); run(PHRASE * 16 * six + .1); assert.equal(c.band.where, w); }
+    assert.equal(log.length, 9); for (const { old, from } of log.slice(1)) { const p = part(from / 16, old.song.form); assert.equal(from % 16, 0); assert.equal(p.bar % PHRASE, 0); }
+  } finally { globalThis.setTimeout = real; }
+});
