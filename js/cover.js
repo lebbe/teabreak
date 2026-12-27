@@ -1,4 +1,4 @@
-// The title screen: we lie in the bottom of the pipe and look up it. One rider at a time drops in from the left wall, takes one big jump and rides past us.
+// The title screen: we lie in the bottom of the pipe and look up it. One rider at a time drops in from the left wall, takes one big jump and rides past us, and the line he rides stays behind him for a while.
 // Meanwhile a day goes by: low sun, dusk, night with a moon, and a blue morning with snow. Like a printed poster: flat tones, silhouettes, one strong colour.
 // Everything is a real place in the room (x across, y up, z towards the mountain), and only a function of time.
 import { INK } from './art.js';
@@ -9,7 +9,7 @@ const hash = i => { let h = Math.imul(i ^ 0x5bd1e995, 0x27d4eb2d); h ^= h >>> 15
 
 // ---- the ride. z is measured in focal lengths, so that a thing at z is 1 / z times its own size ----
 export const EVERY = 5.8, FLY = 1.95, SNOW = 1.3, LAST = 1.43, STEP = 1.57, TURNS = 3, GONE = .4; // a new rider every EVERY seconds. LAST: how far away the big jump is, STEP: how far he comes for each jump
-const LONG = 500, BEAT = FLY + SNOW, PACE = STEP / BEAT, START = LAST + STEP * TURNS;
+const LONG = 500, BEAT = FLY + SNOW, PACE = STEP / BEAT, START = LAST + STEP * TURNS, STAYS = 3.8;
 export const RIDE = (START - GONE) / PACE, TALL = 88;
 export const HERO = (TURNS - 1) * BEAT + SNOW + FLY / 2, OPEN = HERO - .7; // when he is at the top of the big jump
 /* Rider n, t seconds after he came into sight: { side, air: 0..1 or null, p, h, x, y, z }. side: the wall he is on his way to, or in the air above */
@@ -19,7 +19,7 @@ export function path(n, t) {
   const u = (s - SNOW) / FLY, h = 4 * top * u * (1 - u); return { side, air: u, p: side * (EDGE + h), h, x: side * (WALL - 22 * Math.sin(Math.PI * u)), y: LIP + h, z, i };
 }
 export const IN = (TURNS - 1) * BEAT - .35; // he is not seen before he comes over the left lip for the big jump: far away he would only be a speck
-export const riders = time => { const out = []; for (let n = Math.floor((time + OPEN) / EVERY), k = 0; k < 3; k++, n--) { const t = time + OPEN - n * EVERY; if (t >= IN && t < RIDE) out.push({ n, t }); } return out; }; // when the game opens, somebody is just leaving the lip
+export const riders = time => { const out = []; for (let n = Math.floor((time + OPEN) / EVERY), k = 0; k < 3; k++, n--) { const t = time + OPEN - n * EVERY; if (t >= IN && t < RIDE + STAYS) out.push({ n, t }); } return out; }; // when the game opens, somebody is just leaving the lip
 
 // ---- the riders: slim, without faces, and nobody in particular. A skeleton in the room, seen as a silhouette ----
 // x runs along the board towards the nose, y up from the board, z out over the toes. One is as tall as 100. hip, neck and the two hands (front, back)
@@ -40,12 +40,12 @@ export function pose(n, t, r) { // { j: joints, yaw, tip, a }: turned round hims
 // ---- the day. Each hour has the same colours in the same order, and they flow into each other ----
 export const DAY = 96; const HOLD = .35;
 const HOURS = [ // low sun, sunset, the last light, night, blue morning, first light
-  { sky: ['#ffe9b8', '#ffd09a', '#f9b08f', '#b79bc9', '#7d93d8', '#5a83d6'], disc: '#fffdf0', far: ['#7f8fd0', '#ffe3cf'], near: ['#4c59ae'], lit: ['#fff6e6', '#ffe4c6'], shade: ['#c6d0f8', '#a9b7f2', '#8b9ae6', '#7181d6', '#5a69c4', '#4a57b0'], rim: '#fff3d0', sil: INK, haze: '#ffe2c0', dark: 0, snow: .3 },
-  { sky: ['#ffc37a', '#ff8f6b', '#ee5f78', '#b64a8e', '#7a3f95', '#543a8f'], disc: '#fff0c4', far: ['#5b3b8c', '#ff9d85'], near: ['#3b2a72'], lit: ['#ffd9bd', '#ffb79c'], shade: ['#c3a6e6', '#a486d8', '#866bc8', '#6c55b4', '#54429e', '#43348a'], rim: '#ffd6a0', sil: INK, haze: '#ff9d7c', dark: .2, snow: .3 },
-  { sky: ['#f59ac0', '#cf78c4', '#9f60bd', '#7c57b6', '#644ca8', '#56439c'], disc: '#fff3d6', far: ['#3b2f82', '#c07fd2'], near: ['#2a2266'], lit: ['#dcbcf4', '#bf9be6'], shade: ['#aaa0ec', '#8d80dc', '#7166c8', '#5a50b2', '#463e9a', '#383184'], rim: '#ffd0ee', sil: INK, haze: '#e58cc4', dark: .55, snow: .3 },
-  { sky: ['#6f7fe0', '#5b69d0', '#4d59bc', '#444fac', '#3d479f', '#363f92'], disc: '#fff6d8', far: ['#232a72', '#7f8fe6'], near: ['#181c58'], lit: ['#b3c0ff', '#96a5f4'], shade: ['#909eee', '#7583dc', '#5c69c6', '#4752ae', '#374095', '#2b327f'], rim: '#dfe8ff', sil: '#120b2c', haze: '#6f7fe0', dark: 1, snow: .3 },
-  { sky: ['#c4f4ec', '#93dfe2', '#66bfd8', '#4a9aca', '#3a78b6', '#32609f'], disc: '#ffffff', far: ['#2f6aa6', '#c2f2f2'], near: ['#1f4c84'], lit: ['#e6fbff', '#c4eefa'], shade: ['#b4e0f6', '#93c8ee', '#72ade2', '#5792d2', '#4379be', '#3563a8'], rim: '#ffffff', sil: INK, haze: '#c4f4ec', dark: .1, snow: 1 },
-  { sky: ['#fff2dc', '#ffdccb', '#f3c2cc', '#b9b4dc', '#86a6de', '#6192d6'], disc: '#fffdf4', far: ['#6f8fd2', '#ffe6dc'], near: ['#4163ae'], lit: ['#fff4ee', '#ffe0d6'], shade: ['#c4dafa', '#a6c2f4', '#87a7e8', '#6b8dda', '#5474c8', '#435fb4'], rim: '#fff6e4', sil: INK, haze: '#ffe4d6', dark: 0, snow: .55 }
+  { sky: ['#ffe9b8', '#ffd09a', '#f9b08f', '#b79bc9', '#7d93d8', '#5a83d6'], disc: '#fffdf0', far: ['#7f8fd0', '#ffe3cf'], near: ['#4c59ae'], lit: ['#fff6e6', '#ffe4c6'], shade: ['#c6d0f8', '#a9b7f2', '#8b9ae6', '#7181d6', '#5a69c4', '#4a57b0'], rim: '#fff3d0', line: '#ff4060', sil: INK, haze: '#ffe2c0', dark: 0, snow: .3 },
+  { sky: ['#ffc37a', '#ff8f6b', '#ee5f78', '#b64a8e', '#7a3f95', '#543a8f'], disc: '#fff0c4', far: ['#5b3b8c', '#ff9d85'], near: ['#3b2a72'], lit: ['#ffd9bd', '#ffb79c'], shade: ['#c3a6e6', '#a486d8', '#866bc8', '#6c55b4', '#54429e', '#43348a'], rim: '#ffd6a0', line: '#ffe14d', sil: INK, haze: '#ff9d7c', dark: .2, snow: .3 },
+  { sky: ['#f59ac0', '#cf78c4', '#9f60bd', '#7c57b6', '#644ca8', '#56439c'], disc: '#fff3d6', far: ['#3b2f82', '#c07fd2'], near: ['#2a2266'], lit: ['#dcbcf4', '#bf9be6'], shade: ['#aaa0ec', '#8d80dc', '#7166c8', '#5a50b2', '#463e9a', '#383184'], rim: '#ffd0ee', line: '#ffb84d', sil: INK, haze: '#e58cc4', dark: .55, snow: .3 },
+  { sky: ['#6f7fe0', '#5b69d0', '#4d59bc', '#444fac', '#3d479f', '#363f92'], disc: '#fff6d8', far: ['#232a72', '#7f8fe6'], near: ['#181c58'], lit: ['#b3c0ff', '#96a5f4'], shade: ['#909eee', '#7583dc', '#5c69c6', '#4752ae', '#374095', '#2b327f'], rim: '#dfe8ff', line: '#ff5fc0', sil: '#120b2c', haze: '#6f7fe0', dark: 1, snow: .3 },
+  { sky: ['#c4f4ec', '#93dfe2', '#66bfd8', '#4a9aca', '#3a78b6', '#32609f'], disc: '#ffffff', far: ['#2f6aa6', '#c2f2f2'], near: ['#1f4c84'], lit: ['#e6fbff', '#c4eefa'], shade: ['#b4e0f6', '#93c8ee', '#72ade2', '#5792d2', '#4379be', '#3563a8'], rim: '#ffffff', line: '#ff4f6d', sil: INK, haze: '#c4f4ec', dark: .1, snow: 1 },
+  { sky: ['#fff2dc', '#ffdccb', '#f3c2cc', '#b9b4dc', '#86a6de', '#6192d6'], disc: '#fffdf4', far: ['#6f8fd2', '#ffe6dc'], near: ['#4163ae'], lit: ['#fff4ee', '#ffe0d6'], shade: ['#c4dafa', '#a6c2f4', '#87a7e8', '#6b8dda', '#5474c8', '#435fb4'], rim: '#fff6e4', line: '#ff4a64', sil: INK, haze: '#ffe4d6', dark: 0, snow: .55 }
 ];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), HR = HOURS.map(H => Object.fromEntries(Object.entries(H).map(([k, v]) => [k, typeof v === 'number' ? v : Array.isArray(v) ? v.map(rgb) : rgb(v)])));
 const flow = (a, b, t) => typeof a === 'number' ? a + (b - a) * t : Array.isArray(a[0]) ? a.map((v, i) => flow(v, b[i], t)) : `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t))})`;
@@ -100,9 +100,15 @@ export function cover(c, { w, h, d = 1, time = 0, lite = false, top = 0, bottom 
   for (const [a, b, col] of bands) strip(a - .6, b, col);
   for (const s of [-1, 1]) { const a = at(s * WALL, LIP, NEARZ), b = at(s * WALL, LIP, FARZ), e = at(s * WALL, LIP - 7, NEARZ), f = at(s * WALL, LIP - 7, FARZ); c.fillStyle = C.rim; poly([a, b, f, e]); c.fill(); }
 
-  // the riders, the farthest first
+  // the lines in the snow and in the air, then the riders, the farthest first
   const all = riders(time).reverse(); // the oldest is nearest
-  for (const { n, t } of all.slice().reverse()) { const r = path(n, t), [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((t - IN) / .35); const air = clamp((r.z - 2.6) / (START - 2.6)) ** 1.3; rider(c, pose(n, t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], air) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
+  for (const { n, t } of all.slice().reverse()) {
+    const end = Math.min(t, RIDE), from = Math.max(IN + .2, t - STAYS), A = [], B = [], N = lite ? .06 : .035; if (end <= from) continue;
+    for (let s = from; ; s = Math.min(end, s + N)) { const r = path(n, s), q = path(n, s + .01), vp = (q.p * r.side - r.p * r.side) * r.side, vz = (q.z - r.z) * LONG, v = Math.hypot(vp, vz) || 1, wide = 9 * clamp((s - (t - STAYS)) / STAYS) ** .8, a = r.air === null ? ground(r.p).a : 0, op = -vz / v * wide, oz = vp / v * wide / LONG, tx = r.air === null ? Math.cos(a) : 0, ty = r.air === null ? Math.sin(a) : r.side;
+      A.push(at(r.x + tx * op, r.y + ty * op, Math.max(.1, r.z + oz))); B.unshift(at(r.x - tx * op, r.y - ty * op, Math.max(.1, r.z - oz))); if (s >= end) break; }
+    c.fillStyle = C.line; c.strokeStyle = C.line; poly([...A, ...B]); c.lineWidth = 1.3 * d; c.stroke(); c.fill();
+  }
+  for (const { n, t } of all.slice().reverse()) if (t < RIDE) { const r = path(n, t), [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((t - IN) / .35); const air = clamp((r.z - 2.6) / (START - 2.6)) ** 1.3; rider(c, pose(n, t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], air) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
 
   // snow: what the board throws up, and what falls.
   c.fillStyle = C.rim; for (const { n, t } of all) for (let i = Math.max(0, Math.floor((t - 1.2) / BEAT - 1)); i < TURNS; i++) for (const lands of [0, 1]) { // out of the lip, and where he comes down again

@@ -12,7 +12,7 @@ test('a rider follows the snow, leaves from the lip and lands on the wall, witho
   }
 });
 test('one rider at a time, never long to wait, and the first one is in the air when the game opens', () => {
-  for (let t = 0, empty = 0; t < 200; t += .1) { const all = riders(t); assert.ok(all.length < 2); empty = all.length ? 0 : empty + .1; assert.ok(empty < 1.5, `nobody at ${t.toFixed(1)}`); }
+  for (let t = 0, empty = 0; t < 200; t += .1) { const all = riders(t).filter(q => q.t < RIDE); assert.ok(all.length < 2); empty = all.length ? 0 : empty + .1; assert.ok(empty < 1.5, `nobody at ${t.toFixed(1)}`); }
   assert.ok(riders(0).some(({ n, t }) => path(n, t).air !== null)); assert.ok(EVERY > 0);
 });
 test('the day ends where it began', () => { const a = light(DAY - 1e-6), b = light(0); for (const k in b) typeof b[k] === 'number' ? assert.ok(Math.abs(a[k] - b[k]) < 1e-6) : assert.deepEqual(a[k], b[k]); });
