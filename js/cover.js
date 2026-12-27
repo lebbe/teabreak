@@ -1,114 +1,119 @@
-// The title screen: half a tea cup is a half pipe. Three riders skim over the tea, and the town has climbed up on the rim to watch.
-// Everything follows from the time alone. One unit is a hundredth of the cup's radius, and 0,0 is the middle of the opening.
-import { INK, shape, flat, line, oval, put } from './art.js';
-import { LOOKS, POSES, PROPS, mix, mirror, draw } from './figure.js';
-import { fan, visit } from './crowd.js';
-const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = t => t * t * (3 - 2 * t), frac = v => v - Math.floor(v);
-const hash = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
-const DEEP = 86, TEA = 72, RY = 21, STILL = [.86, .2, 7.05], TOWN = 7206; // how deep the cup is, where the tea stands, how much we look down into it, and the best moment of each rider for a still picture
+// The title screen: we lie in the bottom of the pipe and look up it. One rider at a time comes down from wall to wall, and the line he rides stays behind him for a while.
+// Meanwhile a day goes by: low sun, dusk, night with a moon, and a blue morning with snow. Like a printed poster: flat tones, silhouettes, one strong colour.
+// Everything is a real place in the room (x across, y up, z towards the mountain), and only a function of time.
+import { INK } from './art.js';
+import { ground, EDGE, LIP, WALL } from './sim.js';
 
-// ---- where everything goes ----
-export function layout({ w, h, d = 1, top = 0, bottom = 0 }) {
-  const room = Math.max(60 * d, h - top - bottom), u = Math.min(w * .37, room * .4) / 100, x = w / 2 - 8 * u, y = Math.min(h - bottom - 134 * u, top + room * .66), tall = 46 * u;
-  return { u, x, y, tall, high: clamp((y - top - tall * 1.02) / u, 30, 160) };
-}
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = t => t * t * (3 - 2 * t), RAD = Math.PI / 180, mod = (a, n) => ((a % n) + n) % n;
+const hash = i => { let h = Math.imul(i ^ 0x5bd1e995, 0x27d4eb2d); h ^= h >>> 15; return (Math.imul(h, 0x85ebca6b) >>> 0) / 4294967296; };
 
-// ---- the ride: down one wall, over the tea, up the other and into the air ----
-export const RIDE = 1.5, AIR = 1.6, LAP = 2 * (RIDE + AIR);
-const FLAT = 44, BOW = 56, STRAIGHT = 16, HALF = FLAT + BOW * Math.PI / 2 + STRAIGHT;
-function wall(p) { const s = Math.sign(p) || 1, q = Math.abs(p); if (q < FLAT) return [p, TEA, 0]; const a = Math.min((q - FLAT) / BOW, Math.PI / 2); return [s * (FLAT + BOW * Math.sin(a)), TEA - BOW * (1 - Math.cos(a)) - Math.max(0, q - FLAT - BOW * Math.PI / 2), -s * a * 360 / TAU]; }
-const TRICKS = { // [pose, turns, flips, what is in the hand]
-  billie: [['method', 0, 1], ['starfish', 2, 0], ['indy', 0, 0], ['nose', 1, 0]], tank: [['tuck', 0, -2], ['indy', 1, 0], ['tail', 0, 1], ['starfish', 0, 0]], gerd: [['tea', 2, 0, 1], ['tea', 1, 0, 1]]
-}, CREW = ['billie', 'gerd', 'tank'], LANE = [.1, .36, .6];
-export function rider(i, time, high = 120) {
-  const t = time + i * LAP / 3 + 60 * LAP, n = Math.floor(t / (LAP / 2)), at = t - n * LAP / 2, dir = n % 2 ? -1 : 1, id = CREW[i], list = TRICKS[id], v = 4 * high / AIR;
-  if (at < RIDE) { const q = at / RIDE, m = v * RIDE, s = -HALF * (1 - 2 * soft(q)) + m * (q * (1 - q) * (1 - 2 * q)), [x, y, a] = wall(clamp(s, -HALF, HALF) * dir); return { id, x, y, a, dir, face: dir, at, up: 0, speed: 1 }; }
-  const q = (at - RIDE) / AIR, up = 4 * q * (1 - q), k = Math.sin(Math.PI * q), spin = soft(clamp((q - .06) / .86)); return { id, x: dir * (100 - 16 * Math.min(1, k * 1.6)), y: -high * up, a: -dir * 90 * (1 - .66 * k), dir, face: dir * (1 - 2 * soft(clamp((q - .3) / .4))), at, q, up, spin, trick: list[(n >> (list.length > 2 ? 0 : 1)) % list.length] };
+// ---- the ride. z is measured in focal lengths, so that a thing at z is 1 / z times its own size ----
+export const EVERY = 6.6, FLY = 1.95, SNOW = 1.3, LAST = 1.43, STEP = 1.57, TURNS = 3, GONE = .4; // a new rider every EVERY seconds. LAST: how far away the big jump is, STEP: how far he comes for each jump
+const LONG = 500, BEAT = FLY + SNOW, PACE = STEP / BEAT, START = LAST + STEP * TURNS, STAYS = 3.8;
+export const RIDE = (START - GONE) / PACE, TALL = 88;
+export const HERO = (TURNS - 1) * BEAT + SNOW + FLY / 2, OPEN = HERO - .7; // when he is at the top of the big jump
+/* Rider n, t seconds after he came into sight: { side, air: 0..1 or null, p, h, x, y, z }. side: the wall he is on his way to, or in the air above */
+export function path(n, t) {
+  const z = START - t * PACE, b = t / BEAT, i = Math.floor(b), s = (b - i) * BEAT, side = i % 2 ? -1 : 1, top = i === TURNS - 1 ? 142 : 100 + 26 * hash(n * 9 + i);
+  if (s < SNOW) { const u = s / SNOW, e = 4 * top / FLY * SNOW / (2 * EDGE), g = e * u + (3 - 3 * e) * u * u + (2 * e - 2) * u ** 3, p = side * EDGE * (2 * g - 1), q = ground(p); return { side, air: null, p, h: 0, x: q.x, y: q.y, z, i }; }
+  const u = (s - SNOW) / FLY, h = 4 * top * u * (1 - u); return { side, air: u, p: side * (EDGE + h), h, x: side * (WALL - 22 * Math.sin(Math.PI * u)), y: LIP + h, z, i };
 }
-function poseOf(r) {
-  const both = q => mix(mirror(q), q, (r.face + 1) / 2); if (!r.trick) { const e = Math.min(r.at, RIDE - r.at) / RIDE; return both(mix(r.at > RIDE / 2 ? POSES.pop : POSES.crouch, mix(POSES.ride, POSES.crouch, .45), soft(clamp(e * 4)))); }
-  const [id, turns, flips] = r.trick, w = soft(clamp(Math.min(r.q / .16, (1 - r.q) / .18))), q = both(mix(r.q < .5 ? POSES.pop : POSES.crouch, POSES[id], w)); q.turn += r.dir * turns * 360 * r.spin; q.rot += -r.dir * flips * 360 * r.spin; return q;
-}
+export const riders = time => { const out = []; for (let n = Math.floor((time + OPEN) / EVERY), k = 0; k < 3; k++, n--) { const t = time + OPEN - n * EVERY; if (t < RIDE + STAYS) out.push({ n, t }); } return out; }; // when the game opens, somebody is just leaving the lip
 
-// ---- finished layers ----
-const kept = new Map();
-function layer(id, key, w, h, paint) { let v = kept.get(id); if (!v || v.key !== key) { const g = v?.g || document.createElement('canvas'); g.width = w; g.height = h; const c = g.getContext('2d'); c.lineJoin = c.lineCap = 'round'; paint(c); kept.set(id, v = { key, g }); } return v.g; }
-const fade = (c, x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, col]) => g.addColorStop(t, col)); return g; };
-const arc = (y, k, side = 1) => `M${-100 * k} ${y}A${100 * k} ${RY * k} 0 0 ${side} ${100 * k} ${y}`; // the back half of a circle in the cup
-const INNER = `M-100 0V20A66 66 0 0 0 -34 ${DEEP}H34A66 66 0 0 0 100 20V0`, OUTER = 'M110 0V20A76 76 0 0 1 40 96L43 107H-43L-40 96A76 76 0 0 1 -110 20V0';
-const GLAZE = '#ff5a4d', GLAZE2 = '#d63a48', CLAY = '#fff0dc';
-function sky(c, w, h, { y, u }) {
-  c.fillStyle = fade(c, 0, 0, 0, y + 40 * u, [[0, '#5cc3f5'], [.46, '#b4e4fc'], [.68, '#fbf4e2'], [.82, '#ffe3b4'], [1, '#ffbf8a']]); c.fillRect(0, 0, w, h);
-}
-function land(c, w, h, { x, y, u }) {
-  c.translate(x, y); c.scale(u, u); const L = -x / u - 4, R = (w - x) / u + 4, B = (h - y) / u + 4;
-  const peak = (X, Y, W, base, shade, lit) => { flat(c, `M${X - W} ${base}L${X} ${Y}L${X + W} ${base}Z`, shade); flat(c, `M${X} ${Y}L${X + W} ${base}H${X + W * .2}L${X - W * .04} ${Y + (base - Y) * .55}L${X + W * .1} ${Y + (base - Y) * .3}Z`, lit); const s = (base - Y) * .3; flat(c, `M${X} ${Y}L${X + W * .3} ${Y + s}L${X + W * .15} ${Y + s * .8}L${X + W * .03} ${Y + s * 1.3}L${X - W * .1} ${Y + s * .85}L${X - W * .3} ${Y + s}Z`, '#fff'); };
-  for (const q of [[-150, -52, 80], [-88, -14, 70], [150, -64, 90], [84, -8, 66]]) peak(...q, 60, '#9aa4e6', '#c3c4f4'); for (const q of [[-118, 6, 70], [118, 2, 66], [170, 8, 60]]) peak(...q, 64, '#7a83d2', '#a2a3e6');
-  flat(c, `M${L} 44Q-100 30 -40 50T80 48T${R} 38V${B}H${L}Z`, '#cfd9ff');
-  for (const [X, Y, k] of [[-139, 52, .3], [-124, 50, .24], [-151, 60, .38], [140, 50, .3], [152, 56, .36], [127, 49, .22]]) put(c, X, Y, k, 0, () => { shape(c, 'M-6 -20H6V2H-6Z', '#7a4a34', 8); for (const [q, W] of [[-14, 40], [-52, 32], [-88, 23]]) { shape(c, `M0 ${q - 62}L${W} ${q}Q0 ${q + 12} ${-W} ${q}Z`, '#2f8f86', 9); flat(c, `M0 ${q - 62}L${W * .5} ${q - 31}L${W * .15} ${q - 38}L${-W * .15} ${q - 28}L${-W * .5} ${q - 31}Z`, '#fff'); } });
-  c.fillStyle = fade(c, 0, 58, 0, B, [[0, '#ffffff'], [.5, '#eaf1ff'], [1, '#d3e2ff']]); c.beginPath(); c.moveTo(L, 74); c.quadraticCurveTo(-60, 54, 10, 62); c.quadraticCurveTo(90, 70, R, 60); c.lineTo(R, B); c.lineTo(L, B); c.fill();
-  oval(c, 8, 122, 132, 21, 'rgba(82,92,190,.25)', 0);
-}
-function cup(c) { // half of it. The front is gone, so that we can see in
-  shape(c, 'M106 12Q138 -2 139 30Q138 66 90 73L94 60Q123 52 123 32Q122 15 107 26Z', GLAZE, 8); flat(c, 'M112 14Q131 8 134 25Q129 14 113 19Z', '#ffb0a0'); // the handle
-  oval(c, 0, 111, 118, 21, GLAZE2, 7); oval(c, 0, 106, 118, 20, GLAZE, 7); oval(c, 0, 106, 108, 17, '#fff', 0); oval(c, 0, 107, 84, 11, '#dfe4ff', 0); oval(c, 4, 109, 54, 7, '#a9b3ea', 0); // the saucer
-  shape(c, `M-110 0A110 ${RY * 1.25} 0 0 1 110 0Z`, CLAY, 7); shape(c, `${INNER}A100 ${RY} 0 0 0 -100 0Z`, '#fff', 4);
-  c.save(); c.clip(new Path2D(`${INNER}A100 ${RY} 0 0 0 -100 0Z`)); flat(c, 'M20 -30Q70 30 10 90H110V-30Z', '#e6eaff'); flat(c, 'M62 -30Q96 26 50 90H110V-30Z', '#c6cefa'); flat(c, 'M-110 -30H-88Q-94 40 -46 92H-110Z', '#fff1d8');
-  for (const [y, k] of [[30, .985], [44, .94]]) line(c, arc(y, k), 'rgba(90,100,200,.16)', 1.6);
-  line(c, arc(5.500, 1), GLAZE, 4.500); let z = ''; for (let i = 0; i <= 44; i++) { const a = Math.PI * (1 - i / 44); z += `${i ? 'L' : 'M'}${Math.cos(a) * 100} ${15 - Math.sin(a) * RY + (i % 2 ? 4 : -1)}`; } line(c, z, '#3a7be0', 2.4);
-  c.restore();
-}
-const cube = (c, x, y, a) => put(c, x, y, 1, a, () => { shape(c, 'M-9 -13L-4 -18H13V-4L9 1H-9Z', '#cfd8ff', 4); flat(c, 'M-9 -13H9V1H-9Z', '#fff'); flat(c, 'M-9 -13L-4 -18H13L9 -13Z', '#f3f6ff'); line(c, 'M-9 -13H9V1M9 -13L13 -18', 'rgba(90,100,200,.35)', 1.4); });
-function rim(c) { // the edge where it broke
-  const cut = `${OUTER}Q-105 -5 -100 0${INNER.slice(6)}Q105 -5 110 0Z`; c.lineWidth = 7; c.strokeStyle = INK; c.stroke(new Path2D(cut)); flat(c, cut, GLAZE);
-  flat(c, `M-106 0Q-103 -3 -100 0${INNER.slice(6)}Q103 -3 106 0V20A72 72 0 0 1 36 92H-36A72 72 0 0 1 -106 20Z`, CLAY); line(c, 'M-36 101H20', '#ffb0a0', 2.6);
-  line(c, 'M-100 14L-92 18L-95 25L-86 30', INK, 1.5); line(c, 'M98 30L91 33L92 40L84 43', INK, 1.5);
+// ---- the riders: slim, without faces, and nobody in particular. A skeleton in the room, seen as a silhouette ----
+// x runs along the board towards the nose, y up from the board, z out over the toes. One is as tall as 100. hip, neck and the two hands (front, back)
+const POSE = {
+  ride: [[-2, 33, -9], [5, 57, 7], [33, 52, 16], [-25, 47, 9]], low: [[-5, 25, -11], [7, 47, 5], [37, 46, 10], [-29, 53, -4]], pop: [[0, 45, -3], [2, 73, 4], [27, 90, 8], [-29, 78, 2]],
+  indy: [[2, 21, -15], [-3, 43, 6], [27, 68, -4], [-5, 3, 6]], method: [[2, 24, 11], [-4, 49, 19], [12, 4, -6], [-31, 71, 24]], nose: [[5, 21, -12], [14, 43, 4], [38, 5, 3], [-16, 66, -10]], tail: [[-4, 22, -11], [-14, 43, 3], [15, 64, -6], [-38, 6, 2]], spin: [[0, 30, -8], [0, 55, 4], [15, 41, 17], [-13, 43, 16]]
+};
+const TRICKS = [['method', 0, 0, 34], ['spin', 720, 0, 10], ['tail', 0, 0, 24], ['indy', 360, 0, 18], ['nose', 0, 0, 22], ['indy', 0, -360, 12]]; // the grab, the extra turns, somersaults, and how much of the bottom of the board we see
+const blend = (a, b, t) => a.map((v, i) => v.map((q, j) => q + (b[i][j] - q) * t));
+export function pose(n, t, r) { // { j: joints, yaw, tip, a }: turned round himself, tipped towards us, and turned in the picture
+  const half = 180 * mod(r.i, 2), wall = -ground(r.p).a / RAD;
+  if (r.air === null) { const u = mod(t, BEAT) / SNOW, a = blend(POSE.ride, POSE.low, Math.sin(Math.PI * clamp(u * 1.15)) * .8); return { j: blend(a, POSE.pop, soft(clamp((u - .82) / .18)) * .75), yaw: half - r.side * 48 * Math.sin(Math.PI * u), tip: 10 * Math.sin(Math.PI * u), a: wall }; }
+  const u = r.air, big = TURNS - 1 === r.i, [id, spin, flip, tip] = TRICKS[mod(big ? n : n * 2 + r.i, TRICKS.length)], on = soft(clamp(Math.min((u - .1) / .2, (.9 - u) / .2))), up = Math.sin(Math.PI * u);
+  const j = blend(blend(blend(POSE.ride, POSE.pop, .75), POSE.ride, soft(clamp(u * 5))), POSE[id], on); // out of the wall with the nose up, back into it with the nose down: half a turn at least
+  return { j, yaw: half + (spin ? (spin + 180) * soft(clamp((u - .05) / .9)) : 26 * soft(clamp(u / .4)) + 154 * soft(clamp((u - .58) / .38))), tip: tip * on, a: -r.side * 90 * (1 - .74 * up) + r.side * flip * soft(clamp((u - .1) / .8)) };
 }
 
-// ---- the tea and the steam ----
-const amber = 'rgba(196,92,28,.93)';
-function tea(c, time, front) {
-  const y = TEA + 1.500, k = .79, wave = x => Math.sin(x * .13 + time * 3.1) * .8 + Math.sin(x * .07 - time * 2.3) * .9;
-  if (!front) { shape(c, `M${-100 * k} ${y}A${100 * k} ${RY * k} 0 0 1 ${100 * k} ${y}Z`, '#e08a35', 3.500); c.save(); c.clip(new Path2D(`M${-100 * k} ${y}A${100 * k} ${RY * k} 0 0 1 ${100 * k} ${y}Z`)); for (let i = 0; i < 3; i++) { const q = frac(time * .28 + i / 3); c.globalAlpha = (1 - q) * .75; c.lineWidth = 1.8; c.strokeStyle = '#ffd28a'; c.beginPath(); c.ellipse(-6, y - 5, 74 * q, 15 * q, 0, 0, TAU); c.stroke(); } c.restore(); return; }
-  c.beginPath(); c.moveTo(-78, y); for (let x = -76; x <= 76; x += 8) c.lineTo(x, y + wave(x)); c.lineTo(78, y); c.quadraticCurveTo(62, DEEP, 34, DEEP); c.lineTo(-34, DEEP); c.quadraticCurveTo(-62, DEEP, -78, y); c.fillStyle = '#b8531f'; c.fill(); c.beginPath(); for (let x = -76; x <= 76; x += 8) c.lineTo(x, y + wave(x)); c.lineWidth = 2; c.strokeStyle = '#ffd28a'; c.stroke();
-}
-function steam(c, time, tall, front) { // a ribbon that turns twice on its way up: 720 degrees
-  const N = 72, pts = []; for (let i = 0; i <= N; i++) { const s = i / N, a = s * TAU * 2 - time * 1.25, wide = 13 + 40 * s; pts.push([Math.cos(a) * wide + Math.sin(time * .7 + s * 4) * 9 * s, TEA - 7 - tall * s ** .92 + Math.sin(a) * wide * .24, Math.sin(a), 15 * Math.min(1, .3 + s * 4) * (1 - s) ** .5 * (.5 + .5 * Math.abs(Math.sin(a)))]); }
-  const rgb = front ? '255,255,255' : '208,221,255'; c.fillStyle = fade(c, 0, TEA, 0, TEA - tall, [[0, `rgba(${rgb},0)`], [.12, `rgba(${rgb},.75)`], [.5, `rgba(${rgb},.75)`], [.8, `rgba(${rgb},.4)`], [1, `rgba(${rgb},0)`]]);
-  for (let i = 0; i < N; i++) { if (pts[i][2] > 0 !== front) continue; let j = i; while (j < N && pts[j][2] > 0 === front) j++; c.beginPath(); for (let n = i; n <= j; n++) c.lineTo(pts[n][0], pts[n][1] - pts[n][3]); for (let n = j; n >= i; n--) c.lineTo(pts[n][0], pts[n][1] + pts[n][3]); c.fill(); i = j; }
-}
-function splash(c, i, r) { // drops when he hits the tea and when he leaves it
-  if (r.trick) return; for (const [t0, x] of [[.25, -58], [.76, 62]]) { const t = (r.at / RIDE - t0) * RIDE; if (t < .02 || t > .75) continue; c.beginPath();
-    for (let n = 0; n < 12; n++) { const f = n / 11 * 2 - 1, vx = f * 125 + (hash(n + i * 12) - .5) * 60, vy = 50 + hash(n * 3 + i) * 150, X = r.dir * (x + f * 16 + vx * t), Y = TEA + 1 - vy * t + 290 * t * t, z = (1 + hash(n + 30) * 1.9) * Math.min(1, t * 14); if (Y > TEA + 1 || Math.hypot(Math.max(0, Math.abs(X) - 34), Math.max(0, Y - 20)) > 63) continue; c.moveTo(X + z, Y); c.ellipse(X, Y, z, z * 1.25, vx * t * .02, 0, TAU); }
-    c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#f0a043'; c.fill(); }
-}
+// ---- the day. Each hour has the same colours in the same order, and they flow into each other ----
+export const DAY = 96; const HOLD = .35;
+const HOURS = [ // low sun, sunset, the last light, night, blue morning, first light
+  { sky: ['#ffe9b8', '#ffd09a', '#f9b08f', '#b79bc9', '#7d93d8', '#5a83d6'], disc: '#fffdf0', far: ['#7f8fd0', '#ffe3cf'], near: ['#4c59ae'], lit: ['#fff6e6', '#ffe4c6'], shade: ['#c6d0f8', '#a9b7f2', '#8b9ae6', '#7181d6', '#5a69c4', '#4a57b0'], rim: '#fff3d0', line: '#ff4060', sil: INK, haze: '#ffe2c0', dark: 0, snow: .3 },
+  { sky: ['#ffc37a', '#ff8f6b', '#ee5f78', '#b64a8e', '#7a3f95', '#543a8f'], disc: '#fff0c4', far: ['#5b3b8c', '#ff9d85'], near: ['#3b2a72'], lit: ['#ffd9bd', '#ffb79c'], shade: ['#c3a6e6', '#a486d8', '#866bc8', '#6c55b4', '#54429e', '#43348a'], rim: '#ffd6a0', line: '#ffe14d', sil: INK, haze: '#ff9d7c', dark: .2, snow: .3 },
+  { sky: ['#f59ac0', '#cf78c4', '#9f60bd', '#7c57b6', '#644ca8', '#56439c'], disc: '#fff3d6', far: ['#3b2f82', '#c07fd2'], near: ['#2a2266'], lit: ['#dcbcf4', '#bf9be6'], shade: ['#aaa0ec', '#8d80dc', '#7166c8', '#5a50b2', '#463e9a', '#383184'], rim: '#ffd0ee', line: '#ffb84d', sil: INK, haze: '#e58cc4', dark: .55, snow: .3 },
+  { sky: ['#6f7fe0', '#5b69d0', '#4d59bc', '#444fac', '#3d479f', '#363f92'], disc: '#fff6d8', far: ['#232a72', '#7f8fe6'], near: ['#181c58'], lit: ['#b3c0ff', '#96a5f4'], shade: ['#909eee', '#7583dc', '#5c69c6', '#4752ae', '#374095', '#2b327f'], rim: '#dfe8ff', line: '#ff5fc0', sil: '#120b2c', haze: '#6f7fe0', dark: 1, snow: .3 },
+  { sky: ['#c4f4ec', '#93dfe2', '#66bfd8', '#4a9aca', '#3a78b6', '#32609f'], disc: '#ffffff', far: ['#2f6aa6', '#c2f2f2'], near: ['#1f4c84'], lit: ['#e6fbff', '#c4eefa'], shade: ['#b4e0f6', '#93c8ee', '#72ade2', '#5792d2', '#4379be', '#3563a8'], rim: '#ffffff', line: '#ff4f6d', sil: INK, haze: '#c4f4ec', dark: .1, snow: 1 },
+  { sky: ['#fff2dc', '#ffdccb', '#f3c2cc', '#b9b4dc', '#86a6de', '#6192d6'], disc: '#fffdf4', far: ['#6f8fd2', '#ffe6dc'], near: ['#4163ae'], lit: ['#fff4ee', '#ffe0d6'], shade: ['#c4dafa', '#a6c2f4', '#87a7e8', '#6b8dda', '#5474c8', '#435fb4'], rim: '#fff6e4', line: '#ff4a64', sil: INK, haze: '#ffe4d6', dark: 0, snow: .55 }
+];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), HR = HOURS.map(H => Object.fromEntries(Object.entries(H).map(([k, v]) => [k, typeof v === 'number' ? v : Array.isArray(v) ? v.map(rgb) : rgb(v)])));
+const flow = (a, b, t) => typeof a === 'number' ? a + (b - a) * t : Array.isArray(a[0]) ? a.map((v, i) => flow(v, b[i], t)) : `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t))})`;
+export const hour = time => { const u = mod(time / DAY, 1) * 6, i = Math.floor(u); return [i, (i + 1) % 6, soft(clamp((u - i - HOLD) / (1 - HOLD)))]; };
+export function light(time) { const [a, b, t] = hour(time), o = {}; for (const k in HR[0]) o[k] = flow(HR[a][k], HR[b][k], t); return o; }
+const between = (a, b, t) => { const p = a.match(/\d+/g), q = b.match(/\d+/g); return `rgb(${p.map((v, i) => Math.round(+v + (q[i] - v) * t))})`; }; // two colours that are already flowing
 
-// ---- the people: on the rim, and in the snow around the saucer ----
-// Her own cup is drawn larger than in the game, because she is so small here
-const big = (o, k) => ({ a: o.a, parts: o.parts.map(q => ({ ...q, d: q.d.replace(/-?[\d.]+/g, v => +(v * k).toFixed(2)), w: q.w && q.w * 1.3 })) });
-const RIM = Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (.93 - i * .86 / 12); return [Math.cos(a) * 105, -Math.sin(a) * RY * 1.13 + 1, .3, i + 1]; }).sort((a, b) => a[1] - b[1]), SNOW = [[121, 8, .28, 38], [-82, 98.5, .25, 45], [-112, 132, .42, 36], [124, 126, .43, 33], [105, 138, .4, 37]], FULL = big(PROPS.tea.R, 1.7), as = col => col;
-function people(c, list, { u, x, y }, time, to) { // the pictures of them are made in the size of the screen, so the scale goes in here and not in the canvas
-  const b = { joy: 1.05 + .55 * Math.sin(time * .9) }; for (const [X, Y, m, n] of list) fan(c, n, x + X * u, y + Y * u, m * u, { b, h: hash(n), time, to, tint: 'c', dim: as });
+// ---- where we stand. The point where all lines meet is low and to the left, and the right wall rises over us ----
+export function layout({ w, h, d = 1, top = 0, bottom = 0 }) { const room = h - top - bottom, u = Math.min(w / 350, room / 400), x = w * .35, y = h - bottom - room * .25; return { u, x, y, room }; }
+const EYE = { x: 62, y: 44 };
+
+const LEG = 25, ARM = 17.5;
+const joint = (a, b, l, w) => { const d = b.map((v, i) => v - a[i]), D = Math.hypot(...d) || 1, k = Math.min(1, l * 1.98 / D), e = d.map((v, i) => a[i] + v * k), m = Math.sqrt(Math.max(0, l * l - (D * k / 2) ** 2)), q = w[0] * d[0] / D + w[1] * d[1] / D + w[2] * d[2] / D, o = w.map((v, i) => v - q * d[i] / D), O = Math.hypot(...o) || 1; return [a.map((v, i) => (v + e[i]) / 2 + o[i] / O * m), e]; }; // two bones, and the way the knee or the elbow points
+function rider(c, q, x, y, size, C, d) {
+  const k = size / 100, cy = Math.cos(q.yaw * RAD), sy = Math.sin(q.yaw * RAD), ct = Math.cos(q.tip * RAD), st = Math.sin(q.tip * RAD), ca = Math.cos(q.a * RAD), sa = Math.sin(q.a * RAD);
+  const at = ([X, Y, Z]) => { const u = X * cy + Z * sy, v = Z * cy - X * sy, t = Y * ct + v * st; return [(u * ca + t * sa) * k, (u * sa - t * ca) * k]; };
+  const [hip, neck, front, back] = q.j, limbs = [], dir = neck.map((v, i) => v - hip[i]), D = Math.hypot(...dir), up = dir.map(v => v / D);
+  for (const s of [1, -1]) { const foot = [s * 17, 7, 0], [knee] = joint([hip[0] + s * 5, hip[1], hip[2]], foot, LEG, [s * .32, .3, 1]); limbs.push([11.8, [hip[0] + s * 4, hip[1], hip[2]], knee], [9.4, knee, foot], [9, [s * 17, 4.5, -3], [s * 17, 4.5, 6]]); const sh = [neck[0] + s * 8.5, neck[1] - 3, neck[2]], [elbow, hand] = joint(sh, s > 0 ? front : back, ARM, [s * .3, -.6, -.7]); limbs.push([8.6, sh, elbow], [7, elbow, hand], [7.6, hand, hand]); }
+  limbs.push([16.5, hip.map((v, i) => v + up[i] * 2), neck.map((v, i) => v - up[i] * 6)], [14, [neck[0] - 6, neck[1] - 4, neck[2]], [neck[0] + 6, neck[1] - 4, neck[2]]], [7, neck, neck.map((v, i) => v + up[i] * 8)], [14.5, neck.map((v, i) => v + up[i] * 11), neck.map((v, i) => v + up[i] * 13.5)]);
+  const deck = []; for (let i = 0; i < 28; i++) { const w = i / 28 * Math.PI * 2, X = Math.cos(w), Z = Math.sin(w), l = Math.sign(X) * Math.abs(X) ** .62 * 45; deck.push(at([l, 1.5 + Math.max(0, Math.abs(l) - 31) ** 1.5 * .1, Math.sign(Z) * Math.abs(Z) ** .7 * 7.5])); }
+  const print = (X, Y, col) => { c.save(); c.translate(X, Y); c.fillStyle = c.strokeStyle = col; c.beginPath(); deck.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.lineWidth = 2.6 * k; c.stroke(); c.fill(); for (const [w, a, b] of limbs) { const p = at(a), e = at(b); c.lineWidth = w * k; c.beginPath(); c.moveTo(...p); c.lineTo(e[0] + .01, e[1]); c.stroke(); } c.restore(); };
+  const e = Math.max(.5 * d, size * .018); print(x + e * .7, y - e, C.rim); print(x, y, C.sil); // the light from behind draws a thin edge
 }
+const FIRS = Array.from({ length: 120 }, (_, i) => [-330 + i * 6.3 + hash(i + 3) * 4, 11 + 19 * hash(i + 60) ** 2]); // the forest under the mountain
+const PEAKS = [ // x, y in units from the point where the lines meet: the outline, what the sun shines on, and the shade behind each spur
+  ['far', [-330, 0, -330, 95, -262, 150, -226, 128, -150, 236, -128, 214, -72, 292, -40, 246, -18, 256, 34, 176, 62, 186, 128, 100, 420, 60, 420, 0],
+    [[-72, 292, -40, 246, -18, 256, 34, 176, 62, 186, 128, 100, 420, 60, 420, 0, -34, 0, -62, 58, -44, 104, -80, 150, -60, 206, -86, 240], [-150, 236, -128, 214, -110, 150, -124, 92, -96, 0, -178, 0, -158, 66, -178, 118, -154, 172], [-262, 150, -226, 128, -204, 70, -214, 0, -276, 0, -252, 56, -272, 98]],
+    [[-40, 246, -18, 256, -23, 222, -7, 184, -16, 122, -33, 178, -31, 214], [34, 176, 62, 186, 57, 156, 74, 116, 63, 58, 47, 112, 45, 148]]]
+];
 
 export function cover(c, { w, h, d = 1, time = 0, still = false, lite = false, top = 0, bottom = 0 } = {}) {
-  if (!(w > 0 && h > 0)) return; if (still) time = 3.3; const at = layout({ w, h, d, top, bottom }), { u, x, y, tall, high } = at, key = [w, h, x, y, u].map(v => v.toFixed(1)).join(), all = CREW.map((_, i) => rider(i, still ? STILL[i] : time, high)), rise = (y - top) / u + TEA + 26;
-  const cupped = fn => { c.save(); c.translate(x, y); c.scale(u, u); fn(); c.restore(); };
-  c.save(); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.lineJoin = c.lineCap = 'round';
-  sky(c, w, h, at);
-  // the sun, right behind the cup
-  const sx = x, sy = y - 36 * u, far = Math.hypot(w, h) * .62; c.fillStyle = 'rgba(255,255,255,.24)'; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + time * .05; c.moveTo(sx, sy); c.lineTo(sx + Math.cos(a - .11) * far, sy + Math.sin(a - .11) * far); c.lineTo(sx + Math.cos(a + .11) * far, sy + Math.sin(a + .11) * far); } c.fill(); oval(c, sx, sy, 84 * u, 84 * u, '#fff3c4', 0); oval(c, sx, sy, 72 * u, 72 * u, '#ffe27a', 0);
-  c.drawImage(layer('land', key, w, h, q => land(q, w, h, at)), 0, 0);
-  visit(TOWN, still ? 999 : lite ? 2 : 4); let sum = 1e-6, tx = 0, ty = 0; for (const r of all) { const k = r.up * r.up; sum += k; tx += r.x * k; ty += (r.y - 20) * k; } const to = { x: x + tx / sum * u, y: y + ty / sum * u };
-  c.drawImage(layer('cup', key, w, h, q => { q.translate(x, y); q.scale(u, u); cup(q); }), 0, 0);
-  people(c, RIM, at, time, to);
-  cupped(() => { tea(c, time, false); steam(c, time, rise, false); });
-  for (const i of [2, 1, 0]) { const r = all[i], k = LANE[i], q = Math.sqrt(1 - k * k); c.save(); c.translate(x + r.x * q * u, y + (r.y - RY * k * .8) * u); c.rotate(r.a * TAU / 360); draw(c, poseOf(r), 0, 0, tall, { look: LOOKS[r.id], hold: r.id === 'gerd' && r.trick ? r.face > 0 ? { R: FULL } : { L: FULL } : undefined }); c.restore(); }
-  cupped(() => { all.forEach((r, i) => splash(c, i, r)); tea(c, time, true); });
-  c.drawImage(layer('rim', key, w, h, q => { q.translate(x, y); q.scale(u, u); rim(q); cube(q, -82, 115, 0); cube(q, -60, 119, 9); }), 0, 0);
-  cupped(() => { steam(c, time, rise, true); });
-  people(c, SNOW, at, time, to);
-  // snow in the air
-  c.fillStyle = '#fff'; c.globalAlpha = .9; c.beginPath(); for (let i = 0, n = lite ? 14 : 30; i < n; i++) { const r = (1.1 + hash(i) * 1.6) * d, X = frac(hash(i + 60) + time * (.008 + hash(i + 7) * .012)) * (w + 20 * d) - 10 * d + Math.sin(time * .8 + i) * 8 * d, Y = frac(hash(i + 90) + time * (.03 + r / d * .012)) * (h + 20 * d) - 10 * d; c.moveTo(X + r, Y); c.arc(X, Y, r, 0, TAU); } c.fill();
+  if (still) time = 1.12; const C = light(time), L = layout({ w, h, d, top, bottom }), u = L.u, sway = still ? 0 : Math.sin(time * .19) * 9, ex = EYE.x + sway, ey = EYE.y + (still ? 0 : Math.sin(time * .13 + 1) * 4);
+  const at = (x, y, z) => [L.x + (x - ex) * u / z, L.y - (y - ey) * u / z], poly = pts => { c.beginPath(); for (let i = 0; i < pts.length; i++) i ? c.lineTo(pts[i][0], pts[i][1]) : c.moveTo(pts[i][0], pts[i][1]); c.closePath(); };
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.lineJoin = c.lineCap = 'round';
+
+  // the sky: rings of flat colour round the sun, or round the moon
+  const day = mod(time / DAY, 1) * 6, sunUp = day < 3 ? 1 - clamp((day - .4) / 2) : clamp((day - 4.7) / 1.3), moonUp = clamp(Math.min((day - 2.45) / .6, (4.75 - day) / .8)); // the sun is down before the moon comes
+  const sx = L.x + 110 * u - sway * .1 * u, rise = v => L.y - (16 + 184 * soft(v)) * u, cy = Math.min(rise(Math.max(sunUp, moonUp)), L.y - 90 * u), R = Math.hypot(w, h) * .74;
+  c.fillStyle = C.sky[5]; c.fillRect(0, 0, w, h); for (let i = 4; i >= 0; i--) { c.fillStyle = C.sky[i]; c.beginPath(); c.arc(sx, cy, R * [.15, .27, .42, .6, .81][i], 0, 7); c.fill(); }
+  if (C.dark > .3) { c.fillStyle = '#eaf0ff'; for (let i = 0; i < 60; i++) { c.globalAlpha = (C.dark - .3) / .7 * (.35 + .55 * hash(i + 40)); const r = (.8 + hash(i + 80) * 1.2) * d; c.fillRect(hash(i) * w, hash(i + 300) * L.y * .9, r, r); } c.globalAlpha = 1; }
+  c.fillStyle = C.disc; for (const v of [sunUp, moonUp]) if (v > 0) { c.beginPath(); c.arc(sx, rise(v), 47 * u, 0, 7); c.fill(); }
+
+  // the mountains, and the slope the pipe comes down from
+  for (const [id, line, lit, dim] of PEAKS) { const m = (id === 'far' ? .92 : .9) * u, off = -sway * (id === 'far' ? .15 : .3) * u, pts = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([L.x + off + a[i] * m * 1.02, L.y - a[i + 1] * m]); return o; }, o = pts(line); o[0][0] = o[1][0] = Math.min(-9, o[0][0]); o[o.length - 1][0] = o[o.length - 2][0] = Math.max(w + 9, o[o.length - 1][0]); c.fillStyle = C[id][0]; poly(o); c.fill(); c.fillStyle = C[id][1]; for (const a of lit) { poly(pts(a)); c.fill(); } c.fillStyle = C[id][0]; for (const a of dim) { poly(pts(a)); c.fill(); } }
+
+  c.fillStyle = C.near[0]; c.beginPath(); c.moveTo(-9, L.y); for (const [x, y] of FIRS) { const X = L.x + (x - sway * .3) * u, Y = L.y - (17 + 7 * Math.sin(x * .017 + 1)) * u; c.lineTo(X - 5.5 * u, Y); c.lineTo(X, Y - y * u); c.lineTo(X + 5.5 * u, Y); } c.lineTo(w + 9, L.y); c.lineTo(w + 9, L.y + 20 * u); c.lineTo(-9, L.y + 20 * u); c.fill();
+
+  // the pipe: flat strips that all run to the same point. The sun stands behind the right wall, so its shadow lies over the floor and a bit up the left one
+  const FARZ = 13, NEARZ = .09, strip = (a, b, col) => { const A = ground(a), B = ground(b), n = Math.ceil((b - a) / 12), near = [], far = []; for (let i = 0; i <= n; i++) { const q = ground(a + (b - a) * i / n); near.push(at(q.x, q.y, NEARZ)); far.unshift(at(q.x, q.y, FARZ)); } c.fillStyle = col; poly([...near, ...far]); c.fill(); };
+  const E = EDGE, S = C.shade, bands = [[-E, -E + 60, C.lit[1]], [-E + 60, -112, C.lit[0]], [-112, 120, S[0]], [120, 186, S[1]], [186, 246, S[2]], [246, 300, S[3]], [300, 350, S[4]], [350, E, S[5]]];
+  c.fillStyle = C.haze; poly(Array.from({ length: 21 }, (_, i) => { const q = ground(-E + E * i / 10); return at(q.x, q.y, FARZ - .5); })); c.fill();
+  for (const [a, b, col] of bands) strip(a - .6, b, col);
+  for (const s of [-1, 1]) { const a = at(s * WALL, LIP, NEARZ), b = at(s * WALL, LIP, FARZ), e = at(s * WALL, LIP - 7, NEARZ), f = at(s * WALL, LIP - 7, FARZ); c.fillStyle = C.rim; poly([a, b, f, e]); c.fill(); }
+
+  // the lines in the snow and in the air, then the riders, the farthest first
+  const all = riders(time).reverse(); // the oldest is nearest
+  for (const { n, t } of all.slice().reverse()) {
+    const end = Math.min(t, RIDE), from = Math.max(BEAT * .55, t - STAYS), A = [], B = [], N = lite ? .06 : .035; if (end <= from) continue;
+    for (let s = from; ; s = Math.min(end, s + N)) { const r = path(n, s), q = path(n, s + .01), vp = (q.p * r.side - r.p * r.side) * r.side, vz = (q.z - r.z) * LONG, v = Math.hypot(vp, vz) || 1, wide = 9 * clamp((s - (t - STAYS)) / STAYS) ** .8, a = r.air === null ? ground(r.p).a : 0, op = -vz / v * wide, oz = vp / v * wide / LONG, tx = r.air === null ? Math.cos(a) : 0, ty = r.air === null ? Math.sin(a) : r.side;
+      A.push(at(r.x + tx * op, r.y + ty * op, Math.max(.1, r.z + oz))); B.unshift(at(r.x - tx * op, r.y - ty * op, Math.max(.1, r.z - oz))); if (s >= end) break; }
+    c.fillStyle = C.line; c.strokeStyle = C.line; poly([...A, ...B]); c.lineWidth = 1.3 * d; c.stroke(); c.fill();
+  }
+  for (const { n, t } of all.slice().reverse()) if (t < RIDE) { const r = path(n, t), [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp(t / .9); const air = clamp((r.z - 2.6) / (START - 2.6)) ** 1.3; rider(c, pose(n, t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], air) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
+
+  // snow: what the board throws up, and what falls
+  c.fillStyle = C.rim; for (const { n, t } of all) for (let i = Math.max(0, Math.floor((t - 1.2) / BEAT - 1)); i < TURNS; i++) for (const lands of [0, 1]) { // out of the lip, and where he comes down again
+    const t0 = (i + (lands ? 1 : 0)) * BEAT + (lands ? .06 : SNOW), a = t - t0; if (a < 0 || a > 1 || t0 > RIDE) continue; const r = path(n, t0 + .001), s = (lands ? -1 : 1) * r.side; c.beginPath();
+    for (let q = 0; q < (lite ? 9 : 20); q++) { const g = hash(q + i * 31 + n * 7), k = hash(q + 90), v = a * (1 - .35 * a), [X, Y] = at(r.x - s * v * (6 + 74 * g), r.y + v * (150 * k + 20) - 190 * a * a, r.z - .12 * v * k), m = (1.2 + 3.6 * hash(q + 7)) * (1 - a) * u / r.z; c.moveTo(X + m, Y); c.arc(X, Y, m, 0, 7); } c.fill(); }
+  c.fillStyle = '#ffffff'; const N = Math.round((lite ? 26 : 60) * (.35 + C.snow)), W = w + 40 * d, H = h + 40 * d;
+  for (const far of [1, 0]) { c.globalAlpha = far ? .55 : .85; c.beginPath(); for (let i = far; i < N; i += 2) { const g = hash(i + 700), r = (far ? .8 + g * .7 : 1.4 + g * 1.3) * d, v = (far ? 15 : 30) * (1 + g) * d, x = mod(hash(i) * W + time * v * .55 + Math.sin(time * .7 + i) * 9 * d, W) - 20 * d, y = mod(hash(i + 200) * H + time * v, H) - 20 * d, a = clamp(N - i); c.moveTo(x + r * a, y); c.arc(x, y, r * a, 0, 7); } c.fill(); }
   c.restore();
 }

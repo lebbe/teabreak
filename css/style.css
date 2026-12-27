@@ -99,3 +99,4 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 .card.fresh .pic svg{filter:brightness(0);opacity:.55}.awake .card.fresh .pic svg{animation:meet .9s .9s both}.awake .card.fresh .q{animation:gone .4s .9s both}@keyframes meet{from{filter:brightness(0);opacity:.55}to{filter:none;opacity:1}}#career #reset{flex:none;margin:auto auto 0}
 .card.fresh .hush svg{opacity:0}.awake .card.fresh .pic{animation:lit .9s .9s both}@keyframes lit{from{background:#a99fc9}to{background:#bfe3fa}}.awake .card.fresh .hush svg{animation-name:appear}@keyframes appear{from{filter:none;opacity:0}to{filter:none;opacity:1}}#career #reset{color:#fff;border-color:#ffffff80}
 @media(max-height:640px){.card .pic{width:58%;margin-bottom:3px}.card{padding:8px 6px 9px}.card b{font-size:23px}#cards{gap:9px}#career #reset{min-height:38px}}
+#mute svg{filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff)}
