@@ -27,6 +27,7 @@ npm test
 | `js/crowd.js` | The people along the pipe, and how they react |
 | `js/people.js` | Makes the people: chances for age, sex, hair, clothes and the rest. Every run has its own town |
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
+| `js/cover.js` | The picture on the title screen: half a tea cup as a halfpipe |
 | `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
 | `js/music.js` | One song for each pipe: chords, melody and drums as text, played live |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |

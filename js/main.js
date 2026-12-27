@@ -1,5 +1,6 @@
 import { create, step, DT, RIDERS, TRICKS, MINUTE, PIPES, METER } from './sim.js';
-import { drawScene, place, pace, raised, Effects, Trail, STAND, SPEED } from './scene.js';
+import { cover } from './cover.js';
+import { drawScene, place, pace, raised, Effects, Trail, SPEED } from './scene.js';
 import { LOOKS, OUTFITS, dress, svg, POSES } from './figure.js';
 import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE, ORDER } from './unlocks.js';
 import { STAR, POWER, road, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
@@ -21,7 +22,7 @@ if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie'
 if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
 const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
-let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { outfit: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
+let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, box = { top: 0, bottom: 0 }, news = { outfit: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
 const half = () => typeof store.school === 'number', green = () => half() || !store.school && !store.done.stars.length; // the tutorial comes first: until it is done or skipped, that is where the first touch leads
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
@@ -33,7 +34,7 @@ function topInset() { const ask = notch.offsetHeight, a = [screen.width, screen.
 function headroom() { const card = school ? $('school').offsetTop + $('school').offsetHeight + 8 : 0; $('call').style.setProperty('--low', `${card}px`); ceil = (topInset() + Math.max(128, $('call').hidden ? 0 : (school ? card : 66) + $('call').offsetHeight, card + 8)) * cv.width / stage.clientWidth; }
 function resize() {
   const d = Math.min(devicePixelRatio || 1, lite ? 1.25 : 2), W = stage.clientWidth, H = stage.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); scale = Math.min(W / WIDE, H / 1010) * d; cx = cv.width / 2; cy = cv.height * .83; headroom();
-  const r = $('figure').getBoundingClientRect(), o = stage.getBoundingClientRect(); if (r.height) { const k = Math.min(scale * 2.6, (r.height - 14) * d / (STAND * 1.12)); pose = { scale: k, cy: (r.bottom - o.top - 10) * d }; } paint(1);
+  const r = $('figure').getBoundingClientRect(), o = stage.getBoundingClientRect(); if (r.height) box = { top: (r.top - o.top) * d, bottom: (o.bottom - r.bottom) * d }; paint(1);
 }
 
 // ---- one thumb: hold to crouch, let go to stand up or jump, swipe for tricks ----
@@ -74,7 +75,7 @@ const only = (...ids) => { for (const id of ['start', 'career', 'pick', 'brief',
 const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
-  music.stop(); state = 'start'; near = 1; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
+  music.stop(); state = 'start'; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
   only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 // ---- who to ride with. A new rider keeps his padlock until one has seen it fall off, like the pipes ----
@@ -104,7 +105,7 @@ function preview(q) {
   q.getContext('2d').drawImage(g, 0, 0); q.classList.add('on');
 }
 function ready() {
-  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; near = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
+  const t = store.done, w = mine().where; s = create(store.who, w, ++store.tries); s.mode = 'ready'; stars = count(t, store.who); doneNow = []; was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; wait = 0; finger = null; save(store); state = 'ready'; last = 0; only('brief'); layer('play'); resize();
   $('where').textContent = PIPES[w].name; $('sofar').innerHTML = starRow(t, store.who, w); const left = leftToDo(t, store.who, w); $('todo').innerHTML = left || `<p>All missions done${store.bests[w] ? `.<br>Can you beat ${num(store.bests[w])}?` : ''}</p>`; music.start(sound.line(), w); tell(4);
   low = Math.max(0, ($('todo').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 12) * cv.width / stage.clientWidth - (cy - 380 * scale * 1.16)); // he must stand clear of the list, also on a short phone
 }
@@ -112,7 +113,7 @@ function tell(n) { $('count').textContent = n; $('count').classList.remove('go')
 // ---- the tutorial: the same pipe, but the time stops until the thumb does the right thing. See school.js ----
 const nextUp = () => half() ? store.school : 0; // half way through: how many lessons he has had
 function learn(n = nextUp()) {
-  school = new School(store.who, n); s = school.s; doneNow = []; stars = count(store.done, s.who); was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; near = 0; finger = null; drop = 0; last = 0; input.press = input.release = false; input.swipes = []; state = 'run'; taught = ''; warned = 0; scold = 0; end = 0; still(); still = () => {}; $('sheet').hidden = true;
+  school = new School(store.who, n); s = school.s; doneNow = []; stars = count(store.done, s.who); was = place(s); fx = new Effects(); trail = new Trail(); acc = 0; depth = 0; finger = null; drop = 0; last = 0; input.press = input.release = false; input.swipes = []; state = 'run'; taught = ''; warned = 0; scold = 0; end = 0; still(); still = () => {}; $('sheet').hidden = true;
   only('hud', 'school'); layer('play'); sound.unlock(); music.start(sound.line(), 'sunny'); music.go(); resize(); hud(); headroom(); card();
 }
 // Everything stands still while he reads: one new thing, a moving picture, one button
@@ -227,11 +228,12 @@ $('mute').onclick = $('mute2').onclick = () => { store.muted = !store.muted; sav
 const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
 function hud() { showCall(); $('hud').classList.toggle('learning', !!school); if (school) return; put('score', num(s.score)); put('clock', String(Math.ceil(s.left))); $('clock').classList.toggle('low', s.left <= 10); put('flow', s.flow ? `x${(1 + s.flow * .1).toFixed(1)}` : ''); }
 function paint(u) {
-  const q = place(s), me = { x: was.x + (q.x - was.x) * u, y: was.y + (q.y - was.y) * u, a: was.a + (q.a - was.a) * u }, e = near * near * (3 - 2 * near);
+  if (state === 'start') return cover(ctx, { w: cv.width, h: cv.height, d: cv.width / stage.clientWidth, time, still: calm, lite, ...box });
+  const q = place(s), me = { x: was.x + (q.x - was.x) * u, y: was.y + (q.y - was.y) * u, a: was.a + (q.a - was.a) * u };
   if (drop > 0) { const o = place({ mode: 'ready' }), f = drop * drop * (3 - 2 * drop); for (const id of ['x', 'y', 'a']) me[id] += (o[id] - me[id]) * f; } // tips over the edge
-  const lean = state === 'ready' ? 1 : drop, close = calm ? 0 : lean * lean * (3 - 2 * lean) * .16, zoom = (scale + (pose.scale - scale) * e) * (1 + close), jolt = calm ? 0 : fx.shake * 9 * scale;
-  const high = state === 'start' ? 0 : Math.max(0, ceil + 20 * scale - (cy + (me.y - 128) * zoom)); // when he flies high, we look up
-  drawScene(ctx, s, { x: (s.hang ? s.hang.side * 40 * raised(s.hang) : 0) - 95 * close / .16, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (pose.cy - cy) * e + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite, still: calm });
+  const lean = state === 'ready' ? 1 : drop, close = calm ? 0 : lean * lean * (3 - 2 * lean) * .16, zoom = scale * (1 + close), jolt = calm ? 0 : fx.shake * 9 * scale;
+  const high = Math.max(0, ceil + 20 * scale - (cy + (me.y - 128) * zoom)); // when he flies high, we look up
+  drawScene(ctx, s, { x: (s.hang ? s.hang.side * 40 * raised(s.hang) : 0) - 95 * close / .16, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite, still: calm });
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
