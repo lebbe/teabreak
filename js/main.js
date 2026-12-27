@@ -21,7 +21,7 @@ if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie'
 if (!store.own || typeof store.own !== 'object') store.own = {};
 const mine = (who = store.who) => { const o = store.own[who] ||= {}; if (!WHERE.includes(o.where) || !pipeOpen(store.done, who, o.where)) o.where = 'sunny'; if (!OUTFITS[o.wear] || !wearOpen(store.done, who, o.wear)) o.wear = 'own'; return o; };
 const input = { press: false, release: false, swipes: [] }, waiting = () => ({ mode: 'idle', town: store.tries + 1, who: store.who, where: mine().where, pipe: PIPES[mine().where], wind: PIPES[mine().where].wind ? 1 : 0, call: null, p: 0, v: 0, face: 1, dir: 1, bend: 0, rise: 0, tick: 0, rest: 0, by: '', air: null, arm: null, score: 0, left: MINUTE, flow: 0, stats: {} });
-let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [], pipe: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
+let state = 'start', s = waiting(), was = place(s), fx = new Effects(), trail = new Trail(), scale = 1, cx = 0, cy = 0, ceil = 0, last = 0, acc = 0, time = 0, depth = 0, joy = 0, endAt = 0, shot = null, finger = null, near = 1, pose = { scale: 1, cy: 0 }, news = { rider: [], outfit: [] }, stars = 0, wait = 0, drop = 0, low = 0, lite = false, slow = 0, todraw = [], doneNow = [], school = null, glad = 0;
 const half = () => typeof store.school === 'number', green = () => half() || !store.school && !store.done.stars.length; // the tutorial comes first: until it is done or skipped, that is where the first touch leads
 const look0 = () => dress(store.who, mine().wear), look = () => dress(s.who, mine(s.who).wear);
 
@@ -74,8 +74,15 @@ function home() {
 }
 function pick(add = true) {
   music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
-  $('pipes').innerHTML = pipeList(t, who, store.bests, news.pipe); news.pipe = []; only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
-  const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); } if ($('pipes').querySelector('.fresh')) setTimeout(() => sound.play('unlock'), 500);
+  $('pipes').innerHTML = pipeList(t, who, store.bests, unseen(who)); $('pipes').classList.remove('awake'); only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
+  const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); }
+}
+// A pipe that has opened keeps its padlock until he has seen it fall off, also if the game was closed or updated in between
+const open3 = who => WHERE.filter(w => w !== WHERE[0] && pipeOpen(store.done, who, w)), unseen = who => open3(who).filter(w => !store.seen[who]?.includes(w));
+if (!store.seen) store.seen = Object.fromEntries(Object.keys(RIDERS).map(who => [who, open3(who)]));
+function awake() {
+  const list = $('pipes'), who = store.who; list.classList.add('awake'); if (!list.querySelector('.fresh')) return; const mine = list.firstChild;
+  setTimeout(() => { if (list.firstChild === mine && state === 'pick') sound.play('unlock'); }, 500); setTimeout(() => { if (list.firstChild === mine && state === 'pick' && $('sheet').hidden) { store.seen[who] = open3(who); save(store); } }, 1200);
 }
 // Still pictures, so that the phone can rest. Each is drawn once and kept, and each pipe has its own people
 const stills = new Map();
@@ -165,7 +172,7 @@ function showCall() {
 }
 const TICK = '<svg class="way" viewBox="-13 -13 26 26" fill="none" stroke="#168a4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-8 1L-2 7L9 -7"/></svg>';
 // ---- after a run: what came of it, how far it brought him, and one big button for what comes next ----
-function announce(got, who) { for (const g of got) if (g.kind === 'pipe') news.pipe.push(g.id); else if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`); }
+function announce(got, who) { for (const g of got) if (g.kind === 'rider') news.rider.push(g.id); else if (g.kind === 'outfit') news.outfit.push(`${g.id}.${who}`); }
 async function finish() {
   state = 'over'; finger = null; const run = s, t = store.done, who = s.who, old = store.bests[s.where] || 0, best = s.score > old, got = opened(t, who, stars), on = onward(t, who, s.where, got); if (best) store.bests[s.where] = s.score;
   announce(got, who);
@@ -216,7 +223,7 @@ function paint(u) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
-  if (state === 'pick') { if (todraw.length) preview(todraw.shift()); return; } // one for each frame, then nothing
+  if (state === 'pick') { if (todraw.length) preview(todraw.shift()); else if (!$('pipes').classList.contains('awake')) awake(); return; } // one for each frame, then nothing
   if (state === 'ready') { const n = Math.ceil(4 - wait); wait += dt; const m = Math.ceil(4 - wait); if (m <= 0) dropIn(); else if (m !== n) tell(m); }
   if (state === 'run') {
     if (gap > .001 && gap < .2) { slow = slow * .985 + (gap > .027 ? .015 : 0); if (slow > .6 && !lite) { lite = true; resize(); } } // a phone that can't keep up gets fewer flakes and softer edges
