@@ -67,12 +67,13 @@ const flipRate = (s, n) => 360 / (s.me.flipT * [1, .8, .72][n - 1]);
 function startFlip(s, { dir }) { if (dir === 'out') { s.air.out = { id: s.me.out, done: 0, goal: OUT }; say(s, 'flip'); return; } s.air.flip = { dir, n: 1, done: 0, goal: 360, rate: flipRate(s, 1) }; say(s, 'flip'); }
 
 // A thumb that lies still in the air keeps him flipping, for those who can. A touch that begins with a swipe belongs to that trick,
-// but whoever holds first can swipe on without lifting. There is no more than one turn at a time, and only while there is time to finish it
-export const STILL = .16;
+// but whoever holds first can swipe on without lifting. There is no more than one turn at a time, and only while there is time to finish it:
+// when it is short he tucks in and turns up to TUCK times as fast
+export const STILL = .16, TUCK = 1.4;
 function flipOn(s) {
   const a = s.air, f = a.flip; if (!s.held) { s.still = 0; s.swiped = false; return; } if (s.swiped) return; s.still += DT;
   if (!f || s.still < STILL || f.n >= s.me.flips || f.done < 360 * (f.n - 1) + (f.n > 1 ? 150 : 0) || f.done > 360 * f.n - 20) return;
-  const n = f.n + 1, rate = flipRate(s, n); if ((360 * n - f.done) / rate > a.T - a.t) return; f.n = n; f.goal = 360 * n; f.rate = rate; say(s, 'more', { n });
+  const n = f.n + 1, rate = flipRate(s, n), needed = (360 * n - f.done) / Math.max(.01, a.T - a.t - .05); if (needed > rate * TUCK) return; f.n = n; f.goal = 360 * n; f.rate = Math.max(rate, needed); say(s, 'more', { n });
 }
 export function swipe(s, way) { // up, down, left, right
   if (s.mode !== 'run' || s.hang) return; const a = s.air, side = way === 'right' ? 1 : way === 'left' ? -1 : 0;
