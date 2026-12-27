@@ -76,8 +76,8 @@ const PEAKS = [ // x, y in units from the point where the lines meet: the outlin
     [[-40, 246, -18, 256, -23, 222, -7, 184, -16, 122, -33, 178, -31, 214], [34, 176, 62, 186, 57, 156, 74, 116, 63, 58, 47, 112, 45, 148]]]
 ];
 
-export function cover(c, { w, h, d = 1, time = 0, still = false, lite = false, top = 0, bottom = 0 } = {}) {
-  const falls = time; if (still) time = 1.12; const C = light(time), L = layout({ w, h, d, top, bottom }), u = L.u, sway = still ? 0 : Math.sin(time * .19) * 9, ex = EYE.x + sway, ey = EYE.y + (still ? 0 : Math.sin(time * .13 + 1) * 4);
+export function cover(c, { w, h, d = 1, time = 0, lite = false, top = 0, bottom = 0 } = {}) {
+  const C = light(time), L = layout({ w, h, d, top, bottom }), u = L.u, sway = Math.sin(time * .19) * 9, ex = EYE.x + sway, ey = EYE.y + Math.sin(time * .13 + 1) * 4;
   const at = (x, y, z) => [L.x + (x - ex) * u / z, L.y - (y - ey) * u / z], poly = pts => { c.beginPath(); for (let i = 0; i < pts.length; i++) i ? c.lineTo(pts[i][0], pts[i][1]) : c.moveTo(pts[i][0], pts[i][1]); c.closePath(); };
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.lineJoin = c.lineCap = 'round';
 
@@ -104,11 +104,11 @@ export function cover(c, { w, h, d = 1, time = 0, still = false, lite = false, t
   const all = riders(time).reverse(); // the oldest is nearest
   for (const { n, t } of all.slice().reverse()) { const r = path(n, t), [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((t - IN) / .35); const air = clamp((r.z - 2.6) / (START - 2.6)) ** 1.3; rider(c, pose(n, t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], air) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
 
-  // snow: what the board throws up, and what falls. It also falls when the phone asks for less movement and the rest stands still
+  // snow: what the board throws up, and what falls.
   c.fillStyle = C.rim; for (const { n, t } of all) for (let i = Math.max(0, Math.floor((t - 1.2) / BEAT - 1)); i < TURNS; i++) for (const lands of [0, 1]) { // out of the lip, and where he comes down again
     const t0 = (i + (lands ? 1 : 0)) * BEAT + (lands ? .06 : SNOW), a = t - t0; if (a < 0 || a > 1 || t0 > RIDE) continue; const r = path(n, t0 + .001), s = (lands ? -1 : 1) * r.side; c.beginPath();
     for (let q = 0; q < (lite ? 9 : 20); q++) { const g = hash(q + i * 31 + n * 7), k = hash(q + 90), v = a * (1 - .35 * a), [X, Y] = at(r.x - s * v * (6 + 74 * g), r.y + v * (150 * k + 20) - 190 * a * a, r.z - .12 * v * k), m = (1.2 + 3.6 * hash(q + 7)) * (1 - a) * u / r.z; c.moveTo(X + m, Y); c.arc(X, Y, m, 0, 7); } c.fill(); }
   c.fillStyle = '#ffffff'; const N = Math.round((lite ? 26 : 60) * (.35 + C.snow)), W = w + 40 * d, H = h + 40 * d;
-  for (const far of [1, 0]) { c.globalAlpha = far ? .55 : .85; c.beginPath(); for (let i = far; i < N; i += 2) { const g = hash(i + 700), r = (far ? .8 + g * .7 : 1.4 + g * 1.3) * d, v = (far ? 15 : 30) * (1 + g) * d, x = mod(hash(i) * W + falls * v * .55 + Math.sin(falls * .7 + i) * 9 * d, W) - 20 * d, y = mod(hash(i + 200) * H + falls * v, H) - 20 * d, a = clamp(N - i); c.moveTo(x + r * a, y); c.arc(x, y, r * a, 0, 7); } c.fill(); }
+  for (const far of [1, 0]) { c.globalAlpha = far ? .55 : .85; c.beginPath(); for (let i = far; i < N; i += 2) { const g = hash(i + 700), r = (far ? .8 + g * .7 : 1.4 + g * 1.3) * d, v = (far ? 15 : 30) * (1 + g) * d, x = mod(hash(i) * W + time * v * .55 + Math.sin(time * .7 + i) * 9 * d, W) - 20 * d, y = mod(hash(i + 200) * H + time * v, H) - 20 * d, a = clamp(N - i); c.moveTo(x + r * a, y); c.arc(x, y, r * a, 0, 7); } c.fill(); }
   c.restore();
 }

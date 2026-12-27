@@ -40,7 +40,7 @@ h2{font:400 32px/1 "Lilita One",sans-serif;margin:0}
 .wear{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}.wear button{position:relative;display:flex;flex-direction:column;align-items:center;padding:8px 4px 10px;min-height:0;white-space:normal}.wear svg{width:100%;height:96px}.wear b{font-weight:400;font-size:16px;line-height:1.1}.wear small{font-size:17px;color:var(--ink)}.wear small .st{width:18px;height:18px;margin-top:-3px}
 .person.now,.wear .now{background:var(--sun)}.person.shut,.wear .shut{background:#d7ecfa}.person.shut>svg,.wear .shut>svg{filter:brightness(0);opacity:.28}
 em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;background:#d3123f;color:#fff;padding:4px 7px;border-radius:9px}
-.no{animation:no .3s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}@media(prefers-reduced-motion:reduce){.no,.node.fresh span{animation:none}}
+.no{animation:no .3s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #ready{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));min-width:190px;background:#c40f3b;color:#fff;font-size:24px}#reset{display:block;margin:20px auto 0;background:none;border-width:2px;min-height:44px;font-size:16px}
 #top{position:absolute;left:8px;top:calc(8px + var(--top));display:flex;gap:7px}#top button{position:relative;min-height:44px;font-size:17px;padding:0 11px}.dot{position:absolute;right:-6px;top:-6px;width:16px;height:16px;border-radius:50%;background:#d3123f;border:3px solid var(--ink)}
 #pause{position:absolute;inset:0;background:#1c1235c8;color:#fff;display:grid;place-items:center;padding:14px;text-align:center;overflow-y:auto;touch-action:pan-y}#pause>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:380px}#pause h2,#left,#on{grid-column:1/-1}#on{background:var(--sun);min-height:66px;font-size:28px;touch-action:none}
@@ -72,7 +72,7 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 #todo{width:100%;max-width:360px;margin-top:4px;font:400 24px/1.25 "Lilita One",sans-serif}#todo .missions{padding:4px 14px}#todo .missions li{font:800 17px/1.2 Nunito,sans-serif;padding:7px 0}#todo .st{width:24px;height:24px}
 #count{margin-top:auto;font:400 128px/.9 "Lilita One",sans-serif;color:var(--sun);-webkit-text-stroke:16px var(--ink);paint-order:stroke fill;padding:0 .2em}#count.go{animation:tick .9s both}@keyframes tick{0%{transform:scale(1.7);opacity:0}18%{transform:scale(1);opacity:1}75%{opacity:1}100%{transform:scale(.8);opacity:.25}}
 #skip{margin-top:auto;font:400 22px/1.2 "Lilita One",sans-serif;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
-@media(prefers-reduced-motion:reduce){.awake .fresh,#count.go{animation:none}.awake .fresh .lock{animation:gone .6s 1.1s both}}@keyframes gone{to{opacity:0}}
+@keyframes gone{to{opacity:0}}
 .pipe canvas{opacity:0;transition:opacity .25s}.pipe canvas.on{opacity:1}
 
 .way{width:20px;height:20px;flex:none}.moment{width:36px;height:30px;flex:none}
@@ -87,7 +87,7 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 #cue .ring{animation:ring 1s infinite;transform-origin:50px 50px}@keyframes ring{from{transform:scale(.6);opacity:1}to{transform:scale(1.25);opacity:0}}#cue .off{animation:off 1s infinite;transform-origin:50px 50px}@keyframes off{0%,25%{transform:scale(1);opacity:1}60%,100%{transform:scale(1.5);opacity:0}}#cue .go{animation:slide 1s infinite}@keyframes slide{0%,15%{transform:translate(0,0)}65%,100%{transform:translate(var(--x),var(--y))}}
 #dont{position:absolute;inset:-3px;display:grid;place-items:center;background:#c40f3b;color:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 14px;font:400 clamp(21px,6.6vw,27px)/1.1 "Lilita One",sans-serif;text-align:center;text-wrap:balance;animation:no .4s}
 #school:not([hidden])~#toast{display:none}#call.low{top:var(--low)}#call.glad,#call.glad::after{background:#7fe39f}
-@media(prefers-reduced-motion:reduce){#cue,#cue *,#dont,#pips .on{animation:none!important}#cue .go{transform:translate(var(--x),var(--y))}}
+
 #skipit{grid-column:1/-1}
 #end:has(#learn2:not([hidden])) #snap{height:33%}
 @media(max-width:359px){#cue{font-size:16px;gap:3px;padding-right:9px}#cue svg{width:36px;height:36px}#pips{gap:3px}#pips i{width:15px;height:15px;border-width:2.5px}}

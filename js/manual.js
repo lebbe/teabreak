@@ -77,7 +77,7 @@ export function manual(who, look) {
 
 // Makes the pictures on screen move. Returns the function that stops it
 export function play(root, who, look) {
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches || !globalThis.IntersectionObserver) return () => {};
+  if (!globalThis.IntersectionObserver) return () => {};
   const seen = new Set(), eye = new IntersectionObserver(all => { for (const e of all) seen[e.isIntersecting ? 'add' : 'delete'](e.target); });
   for (const el of root.querySelectorAll('[data-trick]')) eye.observe(el);
   let next, last = 0, start;
