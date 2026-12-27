@@ -65,9 +65,17 @@ function letGo(s) {
 }
 function startFlip(s, { dir, n }) { if (dir === 'out') { s.air.out = { id: s.me.out, done: 0, goal: OUT }; say(s, 'flip'); return; } s.air.flip = { dir, n, done: 0, goal: 360 * n, rate: 360 / (s.me.flipT * [1, .8, .72][n - 1]) }; say(s, 'flip'); }
 
+// The thumb often lifts between two swipes, and then he is off the edge before the second one. So the same way again, just after, still makes it a double.
+// Not when there is no time for it, or when the crowd wants the trick that this swipe is in the air
+function flipMore(s, way) {
+  const f = s.air ? s.air.flip : s.popped && s.flipNext, id = s.me[way]; if (!f || f.dir !== way || f.n >= s.me.flips || !may(s, `snow ${way}`)) return false; if (!s.air) { f.n++; say(s, 'arm', { n: f.n }); return true; }
+  const n = f.n + 1, rate = 360 / (s.me.flipT * [1, .8, .72][n - 1]); if (s.air.grab || s.air.did.includes(id) || f.done > 360 * f.n - 190 || (360 * n - f.done) / rate > s.air.T - s.air.t || s.call?.grabs.includes(id) && !(s.call.flip?.n > f.n)) return false;
+  f.n = n; f.goal = 360 * n; f.rate = rate; say(s, 'arm', { n }); return true;
+}
 export function swipe(s, way) { // up, down, left, right
   if (s.mode !== 'run' || s.hang) return; const a = s.air, side = way === 'right' ? 1 : way === 'left' ? -1 : 0;
   if (side && !a && s.popped) { if (may(s, 'spin')) s.spinNext = side; return; } // a moment too early for a spin: it comes when he is up
+  if (!side && !s.arm && flipMore(s, way)) return;
   if (side && a && s.arm) { startFlip(s, s.arm); s.arm = null; }
   if (!a || s.arm) { // on the snow (or still holding a wound-up flip): wind up. The same way again: a double or a triple, for those who can. Sideways: towards the wall he rides to, or away from it
     if (!s.held) return; if (!may(s, side ? side === s.dir ? 'wall' : 'out' : `snow ${way}`)) return; if (side) { s.arm = { dir: side === s.dir ? 'wall' : 'out', n: 1 }; say(s, 'arm'); return; }

@@ -9,7 +9,7 @@ const name = id => TRICKS[id][0], points = id => TRICKS[id][1];
 export function tricks(who) {
   const r = RIDERS[who], most = MANY[r.flips - 1];
   const flip = (way, title) => ({ id: title.toLowerCase(), name: title, when: 'snow', way, pts: FLIP[0],
-    how: r.flips > 1 ? `Swipe ${way}. Go back and swipe again to flip twice.` : `Swipe ${way}, then let go at the edge.`,
+    how: r.flips > 1 ? `Swipe ${way}. Swipe again right away to flip twice.` : `Swipe ${way}, then let go at the edge.`,
     ...most ? { times: MANY.slice(1, r.flips).map((n, i) => [i + 2, n, FLIP[i + 1]]) } : { more: 'one flip in each jump' } });
   const grab = way => { const id = r[way]; return { id, name: name(id), when: 'air', way, pts: points(id), how: id === 'tea' ? 'Swipe up. Add a 720 spin for a Tea Break 720!' : `Swipe ${way} while you fly.` }; };
   return [
