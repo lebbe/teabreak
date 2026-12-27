@@ -14,8 +14,7 @@ import * as music from './music.js';
 import { School, LESSONS, NAMES } from './school.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), cv = $('view'), ctx = cv.getContext('2d'), num = v => Math.floor(v).toLocaleString('en-US');
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WIDE = 625, SWIPE = 14, QUICK = 130; // calm: the phone asks for less movement. Then the view neither shakes nor zooms, but everything that shows something still moves.
-// world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
+const WIDE = 625, SWIPE = 14, QUICK = 130; // world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
 const store = load(), wipe = () => { for (const id of Object.keys(store)) if (id !== 'muted' && id !== 'rules') delete store[id]; store.done = tidy(null); }; // a clean sheet: only the sound setting stays
  if (store.rules !== RULES) { store.bests = {}; store.rules = RULES; } if (store.done?.v !== 5) wipe(); store.done = tidy(store.done); if (!store.bests || typeof store.bests !== 'object') store.bests = {}; store.best = +store.best || 0; store.tries = +store.tries || 0;
 if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie';
@@ -232,9 +231,9 @@ function paint(u) {
   if (state === 'start') return cover(ctx, { w: cv.width, h: cv.height, d: cv.width / stage.clientWidth, time, lite, ...box });
   const q = place(s), me = { x: was.x + (q.x - was.x) * u, y: was.y + (q.y - was.y) * u, a: was.a + (q.a - was.a) * u };
   if (drop > 0) { const o = place({ mode: 'ready' }), f = drop * drop * (3 - 2 * drop); for (const id of ['x', 'y', 'a']) me[id] += (o[id] - me[id]) * f; } // tips over the edge
-  const lean = state === 'ready' ? 1 : drop, close = calm ? 0 : lean * lean * (3 - 2 * lean) * .16, zoom = scale * (1 + close), jolt = calm ? 0 : fx.shake * 9 * scale;
+  const lean = state === 'ready' ? 1 : drop, close = lean * lean * (3 - 2 * lean) * .16, zoom = scale * (1 + close), jolt = fx.shake * 9 * scale;
   const high = Math.max(0, ceil + 20 * scale - (cy + (me.y - 128) * zoom)); // when he flies high, we look up
-  drawScene(ctx, s, { x: (s.hang ? s.hang.side * 40 * raised(s.hang) : 0) - 95 * close / .16, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite, still: calm });
+  drawScene(ctx, s, { x: (s.hang ? s.hang.side * 40 * raised(s.hang) : 0) - 95 * close / .16, y: 0, scale: zoom, cx: cx + Math.sin(time * 71) * jolt, cy: cy + (state === 'ready' || drop ? low * lean * lean * (3 - 2 * lean) : high) + Math.sin(time * 93) * jolt, w: cv.width, h: cv.height }, { me, look: look(), fx, trail, time, depth: depth + (state === 'run' ? u * DT * SPEED * pace(s) : 0), joy, ceil: ceil / zoom, lite });
 }
 function frame(now) {
   requestAnimationFrame(frame); const gap = last ? (now - last) / 1000 : 0, dt = Math.min(.1, gap); last = now; if (state === 'end' || state === 'pause' || !$('sheet').hidden) return; time += dt; joy = Math.max(0, joy - dt);
