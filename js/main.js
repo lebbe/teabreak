@@ -38,9 +38,14 @@ function resize() {
 
 // ---- one thumb: hold to crouch, let go to stand up or jump, swipe for tricks ----
 const all = document.documentElement; // the whole screen, also beside the game on a tablet
+// A touch belongs to the screen it began on. The click a phone sends after a touch, or the second half of a double tap, must not press what has just come up under the finger
+let since = 0, pressed = 0; const settled = t => t > since + 300, changed = () => { since = performance.now(); requestAnimationFrame(() => { since = performance.now(); }); };
+for (const id of ['start', 'career', 'pick', 'brief', 'lesson', 'end', 'pause', 'sheet']) new MutationObserver(changed).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
+all.addEventListener('pointerdown', e => { pressed = e.timeStamp; }, true);
+all.addEventListener('click', e => { if (e.detail && !settled(pressed)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // a click without a finger, from the keyboard, has no detail
 all.addEventListener('pointerdown', e => {
   const on = state === 'pause' && e.target.closest('#on'); // the thumb that says go on is already holding
-  if (!on && (e.target.closest('button,#sheet,#end,#pick,#career,#pause') || state === 'end' || state === 'pause' || state === 'lesson') || finger) return; sound.unlock();
+  if (!on && (e.target.closest('button,#sheet,#end,#pick,#career,#pause') || state === 'end' || state === 'pause' || state === 'lesson') || finger || state !== 'run' && !settled(e.timeStamp)) return; sound.unlock();
   if (on) resume(); if (state === 'start') return green() ? learn() : careers(); if (state === 'ready') dropIn(); if (state !== 'run') return;
   try { all.setPointerCapture(e.pointerId); } catch { /* old browsers */ } finger = { id: e.pointerId, x: e.clientX, y: e.clientY, way: '', last: performance.now(), path: [{ x: e.clientX, y: e.clientY, t: performance.now() }] }; input.press = true;
 });
