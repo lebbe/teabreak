@@ -15,8 +15,11 @@ const sort = (last, step, from, end) => ({ last, step, start: last + step * TURN
 export const SORTS = {
   big: sort(1.43, 1.57, 2 * BEAT - .35), // from the left, one big jump, and past us
   across: sort(2.55, .85, BEAT - .8, 3 * BEAT + SNOW), // from the right, farther away: jumps on both sides, and leaves the picture to the left
+  slam: sort(1.43, 1.57, 2 * BEAT - .35, 3 * BEAT + 5), // like big, but the landing goes wrong. Very rare
   stop: { from: FLY * .4, end: FLY + 1.75 + .45 } // from the right, straight at us, and stops
 };
+export const SLAM = 3 * BEAT, LIES = 1.5, RISE = 2.5, AWAY = 3.3; // when he hits the wall, and then: lies still, begins to get up, rides on
+const isBig = kind => kind === 'big' || kind === 'slam';
 export const TALL = 88, HERO = (TURNS - 1) * BEAT + SNOW + FLY / 2, OPEN = HERO - .7; // when he is at the top of the big jump
 export const STOP = FLY + 1.75, CLEAR = 3.4; // when the one who stops stands still, and how long it takes before the camera is clean again
 const glide = (a, va, b, vb, T, t) => { const u = t / T; return a * (1 + 2 * u) * (1 - u) ** 2 + va * T * u * (1 - u) ** 2 + b * u * u * (3 - 2 * u) + vb * T * u * u * (u - 1); }; // from a to b in T seconds, with the speeds va and vb at the ends
@@ -24,7 +27,8 @@ const glide = (a, va, b, vb, T, t) => { const u = t / T; return a * (1 + 2 * u) 
 export function path({ kind, n }, t) {
   const flies = (side, u, top, z, i) => { const h = 4 * top * u * (1 - u); return { side, air: u, p: side * (EDGE + h), h, x: side * (WALL - 22 * Math.sin(Math.PI * u)), y: LIP + h, z, i }; }, rides = (side, p, z, i) => { const q = ground(p); return { side, air: null, p, h: 0, x: q.x, y: q.y, z, i }; };
   if (kind === 'stop') { if (t < FLY) return flies(1, t / FLY, 120, 2.6 - .5 * t / FLY, 0); const s = Math.min(t, STOP) - FLY, T = STOP - FLY; return rides(-1, glide(EDGE, -480 / FLY, 88, -30, T, s), glide(2.1, -.5 / FLY, .66, -.35, T, s), 1); }
-  const K = SORTS[kind], z = K.start - t * K.pace, b = t / BEAT, i = Math.floor(b), s = (b - i) * BEAT, side = i % 2 ? -1 : 1, top = kind === 'big' && i === TURNS - 1 ? 142 : 100 + 26 * hash(n * 9 + i + (kind === 'big' ? 0 : 400));
+  if (kind === 'slam' && t >= SLAM) { const T = t - SLAM; if (T < AWAY) { const s = Math.min(T, LIES); return rides(-1, glide(EDGE, -4 * 142 / FLY, 50, 0, LIES, s), glide(1.43, -SORTS.big.pace, 1.15, 0, LIES, s), 3); } const s = Math.min(T, 5) - AWAY; return rides(-1, glide(50, 0, -330, -260, 1.7, s), glide(1.15, 0, .85, -.2, 1.7, s), 3); }
+  const K = SORTS[kind], z = K.start - t * K.pace, b = t / BEAT, i = Math.floor(b), s = (b - i) * BEAT, side = i % 2 ? -1 : 1, top = isBig(kind) && i === TURNS - 1 ? 142 : 100 + 26 * hash(n * 9 + i + (isBig(kind) ? 0 : 400));
   if (s >= SNOW) return flies(side, (s - SNOW) / FLY, top, z, i);
   const u = s / SNOW, e = 4 * top / FLY * SNOW / (2 * EDGE), g = e * u + (3 - 3 * e) * u * u + (2 * e - 2) * u ** 3; return rides(side, side * EDGE * (2 * g - 1), z, i);
 }
@@ -32,7 +36,7 @@ export function path({ kind, n }, t) {
 export function riders(time) {
   const out = [], add = (kind, n, t) => { if (t >= SORTS[kind].from && t < SORTS[kind].end + STAYS) out.push({ kind, n, t }); };
   for (let k = 0, n = Math.floor((time + OPEN) / EVERY); k < 4; k++, n--) {
-    const t = time + OPEN - n * EVERY; if (mod(n, 4) === 1) add('stop', n, t - HERO + FLY - .7); else add('big', n, t); // every fourth is one who stops
+    const t = time + OPEN - n * EVERY; if (mod(n, 4) === 1) add('stop', n, t - HERO + FLY - .7); else add(mod(n, 24) === 14 ? 'slam' : 'big', n, t); // every fourth is one who stops, and once in more than two minutes somebody falls
     add('across', n, t - 3.1);
   }
   return out;
@@ -41,18 +45,25 @@ export function riders(time) {
 // ---- the riders: slim, without faces, and nobody in particular. A skeleton in the room, seen as a silhouette ----
 // x runs along the board towards the nose, y up from the board, z out over the toes. One is as tall as 100. hip, neck and the two hands (front, back)
 const POSE = {
-  ride: [[-2, 33, -9], [5, 57, 7], [33, 52, 16], [-25, 47, 9]], stop: [[4, 24, -12], [-6, 46, -2], [30, 58, 10], [-36, 52, -4]], low: [[-5, 25, -11], [7, 47, 5], [37, 46, 10], [-29, 53, -4]], pop: [[0, 45, -3], [2, 73, 4], [27, 90, 8], [-29, 78, 2]],
+  ride: [[-2, 33, -9], [5, 57, 7], [33, 52, 16], [-25, 47, 9]], flop: [[0, 31, -4], [9, 52, 6], [32, 70, 10], [-27, 66, -14]], stop: [[4, 24, -12], [-6, 46, -2], [30, 58, 10], [-36, 52, -4]], low: [[-5, 25, -11], [7, 47, 5], [37, 46, 10], [-29, 53, -4]], pop: [[0, 45, -3], [2, 73, 4], [27, 90, 8], [-29, 78, 2]],
   indy: [[2, 21, -15], [-3, 43, 6], [27, 68, -4], [-5, 3, 6]], method: [[2, 24, 11], [-4, 49, 19], [12, 4, -6], [-31, 71, 24]], nose: [[5, 21, -12], [14, 43, 4], [38, 5, 3], [-16, 66, -10]], tail: [[-4, 22, -11], [-14, 43, 3], [15, 64, -6], [-38, 6, 2]], spin: [[0, 30, -8], [0, 55, 4], [15, 41, 17], [-13, 43, 16]]
 };
 const TRICKS = [['method', 0, 0, 34], ['spin', 720, 0, 10], ['tail', 0, 0, 24], ['indy', 360, 0, 18], ['nose', 0, 0, 22], ['indy', 0, -360, 12]]; // the grab, the extra turns, somersaults, and how much of the bottom of the board we see
 const blend = (a, b, t) => a.map((v, i) => v.map((q, j) => q + (b[i][j] - q) * t));
+// All turning comes from the take-off, as in real life: he turns from the lip until he lands, a bit faster while he is tucked in
+export const turned = u => u - .32 * Math.sin(2 * Math.PI * u) / (2 * Math.PI);
 export function pose({ kind, n }, t, r) { // { j: joints, yaw, tip, a }: turned round himself, tipped towards us, and turned in the picture
   const half = r.side < 0 ? 180 : 0, wall = -ground(r.p).a / RAD;
-  if (kind === 'stop' && r.air === null) { const u = clamp((t - FLY) / (STOP - FLY)), brake = soft(clamp((t - STOP + .42) / .34)); return { j: blend(blend(POSE.ride, POSE.low, .7 * Math.sin(Math.PI * clamp(u * 1.3))), POSE.stop, brake), yaw: 154 - 62 * soft(clamp(u * 2.2)) - 92 * brake, tip: -30 * brake, a: wall * (1 - brake) }; } // the board points at us, and then he throws it across
+  if (kind === 'stop' && r.air === null) { const u = clamp((t - FLY) / (STOP - FLY)), brake = soft(clamp((t - STOP + .42) / .34)); return { j: blend(blend(POSE.ride, POSE.low, .7 * Math.sin(Math.PI * clamp(u * 1.3))), POSE.stop, brake), yaw: 180 - 88 * soft(clamp(u * 2.2)) - 92 * brake, tip: -30 * brake, a: wall * (1 - brake) }; } // the board points at us, and then he throws it across
+  if (kind === 'slam' && t >= SLAM) { // over and over down the wall, flat on the back, and up again. mid: he turns round his middle and not round his feet
+    const T = t - SLAM, e = 1 - (1 - clamp(T / LIES)) ** 2, g = soft(clamp((T - RISE) / (AWAY - RISE))), u = clamp((T - AWAY) / 1.7);
+    return { j: blend(blend(POSE.flop, POSE.low, g), POSE.ride, soft(clamp(u * 3))), yaw: 180 + 360 * e, tip: 0, a: -90 - 360 * e + 90 * g + wall * soft(clamp(u * 4)), mid: soft(clamp(T / .15)) * (1 - g), up: 10 + 14 * (1 - e) };
+  }
   if (r.air === null) { const u = mod(t, BEAT) / SNOW, a = blend(POSE.ride, POSE.low, Math.sin(Math.PI * clamp(u * 1.15)) * .8); return { j: blend(a, POSE.pop, soft(clamp((u - .82) / .18)) * .75), yaw: half - r.side * 48 * Math.sin(Math.PI * u), tip: 10 * Math.sin(Math.PI * u), a: wall }; }
-  const u = r.air, big = kind === 'big' && TURNS - 1 === r.i, [id, spin, flip, tip] = TRICKS[mod(big ? n : n * 2 + r.i, TRICKS.length)], on = soft(clamp(Math.min((u - .1) / .2, (.9 - u) / .2))), up = Math.sin(Math.PI * u);
+  const u = r.air, big = isBig(kind) && TURNS - 1 === r.i, [id, spin, flip, tip] = TRICKS[kind === 'slam' && big ? 1 : mod(big ? n : n * 2 + r.i, TRICKS.length)], on = soft(clamp(Math.min((u - .1) / .2, (.9 - u) / .2))), up = Math.sin(Math.PI * u);
   const j = blend(blend(blend(POSE.ride, POSE.pop, .75), POSE.ride, soft(clamp(u * 5))), POSE[id], on); // out of the wall with the nose up, back into it with the nose down: half a turn at least
-  return { j, yaw: half + (spin ? (spin + 180) * soft(clamp((u - .05) / .9)) : 26 * soft(clamp(u / .4)) + 154 * soft(clamp((u - .58) / .38))), tip: tip * on, a: -r.side * 90 * (1 - .74 * up) + r.side * flip * soft(clamp((u - .1) / .8)) };
+  if (kind === 'slam' && big) j.forEach((v, i) => v.forEach((q, k) => { v[k] += (POSE.flop[i][k] - q) * soft(clamp((u - .72) / .2)); })); // he knows before we do
+  return { j, yaw: half + r.side * (spin + 180) * turned(u), tip: tip * on, a: -r.side * 90 * (1 - .74 * up) + r.side * flip * turned(u) }; // the way he already carved up the wall
 }
 
 // ---- the day. Each hour has the same colours in the same order, and they flow into each other ----
@@ -126,12 +137,17 @@ export function cover(c, { w, h, d = 1, time = 0, lite = false, top = 0, bottom 
       A.push(at(r.x + tx * op, r.y + ty * op, Math.max(.1, r.z + oz))); B.unshift(at(r.x - tx * op, r.y - ty * op, Math.max(.1, r.z - oz))); if (s >= end) break; }
     c.fillStyle = c.strokeStyle = C.lines[mod(q0.n + (q0.kind === 'across' ? 2 : 0), 4)]; poly([...A, ...B]); c.lineWidth = 1.3 * d; c.stroke(); c.fill();
   }
-  for (const q of all) if (q.t < q.K.end) { const { r } = q, [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((q.t - q.K.from) / .35); rider(c, pose(q, q.t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], clamp((r.z - 2.6) / 3.5)) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
+  for (const q of all) if (q.t < q.K.end) { const { r } = q, size = TALL * u / r.z, body = pose(q, q.t, r); let [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((q.t - q.K.from) / .35);
+    if (body.mid) { const k = size / 100 * body.mid, a = body.a * RAD, g = ground(r.p).a; x += k * (-32 * Math.sin(a) - body.up * Math.sin(g)); y += k * (32 * Math.cos(a) - body.up * Math.cos(g)); }
+    rider(c, body, x, y, size, { rim: C.rim, sil: between(C.sil, C.near[0], clamp((r.z - 2.6) / 3.5)) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
 
   // snow: what the board throws up, and what falls.
   c.fillStyle = C.rim; for (const q0 of all) if (q0.kind !== 'stop') for (let { n, t, K } = q0, i = Math.max(0, Math.floor((t - 1.2) / BEAT - 1)); i < TURNS; i++) for (const lands of [0, 1]) { // out of the lip, and where he comes down again
     const t0 = (i + (lands ? 1 : 0)) * BEAT + (lands ? .06 : SNOW), a = t - t0; if (a < 0 || a > 1 || t0 > K.end || t0 < K.from) continue; const r = path(q0, t0 + .001), s = (lands ? -1 : 1) * r.side; c.beginPath();
     for (let q = 0; q < (lite ? 9 : 20); q++) { const g = hash(q + i * 31 + n * 7), k = hash(q + 90), v = a * (1 - .35 * a), [X, Y] = at(r.x - s * v * (6 + 74 * g), r.y + v * (150 * k + 20) - 190 * a * a, r.z - .12 * v * k), m = (1.2 + 3.6 * hash(q + 7)) * (1 - a) * u / r.z; c.moveTo(X + m, Y); c.arc(X, Y, m, 0, 7); } c.fill(); }
+  for (const q of all) if (q.kind === 'slam') [.04, .3, .6, .95].forEach((when, i) => { // clouds of snow all the way down
+    const a = (q.t - SLAM - when) / 1.1; if (a < 0 || a > 1) return; const r = path(q, SLAM + when); c.globalAlpha = 1 - a * a; c.beginPath();
+    for (let j = 0; j < 9; j++) { const g = hash(j + i * 17), w = hash(j + i * 5 + 60) * Math.PI, [X, Y] = at(r.x + Math.cos(w) * (20 + 50 * g) * a ** .5, r.y + 6 + Math.sin(w) * (14 + 44 * g) * a ** .5, r.z), m = (7 + 9 * g) * (.5 + a) * (1 - .5 * a) * u / r.z; c.moveTo(X + m, Y); c.arc(X, Y, m, 0, 7); } c.fill(); c.globalAlpha = 1; });
   c.fillStyle = '#ffffff'; const N = Math.round((lite ? 26 : 60) * (.35 + C.snow)), W = w + 40 * d, H = h + 40 * d;
   for (const far of [1, 0]) { c.globalAlpha = far ? .55 : .85; c.beginPath(); for (let i = far; i < N; i += 2) { const g = hash(i + 700), r = (far ? .8 + g * .7 : 1.4 + g * 1.3) * d, v = (far ? 15 : 30) * (1 + g) * d, x = mod(hash(i) * W + time * v * .55 + Math.sin(time * .7 + i) * 9 * d, W) - 20 * d, y = mod(hash(i + 200) * H + time * v, H) - 20 * d, a = clamp(N - i); c.moveTo(x + r * a, y); c.arc(x, y, r * a, 0, 7); } c.fill(); }
   for (const q of all) if (q.kind === 'stop' && q.t > STOP - .16) { const r = path(q, STOP), [x, y] = at(r.x, r.y, r.z); lens(c, q.n, q.t - STOP + .16, x, y, { w, h, d }, C); }
