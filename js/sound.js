@@ -1,6 +1,6 @@
 // All sound is made here, so there is nothing to download and nothing to license. Starts at the first touch, as phones demand.
 let ac, out, muted = false;
-export function unlock() { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ac.destination); }
+export function unlock() { if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ac.destination); }
 export function mute(m) { muted = m; if (ac) out.gain.setTargetAtTime(m ? 0 : .5, ac.currentTime, .02); }
 export const line = () => ac && { ac, out }; // where the music goes in
 export const rest = q => { if (ac) q ? ac.suspend() : ac.resume(); };

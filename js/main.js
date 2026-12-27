@@ -71,22 +71,25 @@ addEventListener('keydown', e => { if (e.target.closest?.('button') && /^( |Ente
   if (e.key === ' ') { sound.unlock(); if (state === 'lesson') return $('lesson').querySelector('button').click(); if (!$('sheet').hidden) return; if (state === 'start') return green() ? learn() : careers(); else if (state === 'pick' || state === 'career') return; else if (state === 'ready') dropIn(); else if (state === 'end') return $('again').onclick(); else if (state === 'pause') { if (e.target.closest?.('button')) return; resume(); } input.press = true; } else if (ARROWS[e.key] && state === 'run') input.swipes.push(ARROWS[e.key]); });
 addEventListener('keyup', e => { if (e.key === ' ' && state === 'run') input.release = true; });
 
+// The theme plays on through the title and the menus. Most phones keep it silent until the first touch, so every touch there asks again
+const theme = () => music.menu(sound.line()), wake = () => { if (['start', 'career', 'pick'].includes(state)) { sound.unlock(); theme(); } };
+for (const type of ['pointerup', 'click', 'keyup']) addEventListener(type, wake);
 const only = (...ids) => { for (const id of ['start', 'career', 'pick', 'brief', 'hud', 'call', 'school', 'lesson', 'end', 'pause', 'sheet', 'top', 'mute', 'version', 'update']) $(id).hidden = !ids.includes(id); };
 const layer = name => { try { if (history.state?.layer !== name) history.pushState({ layer: name }, ''); } catch { /* some frames don't allow it */ } };
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
-  music.stop(); state = 'start'; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
+  theme(); state = 'start'; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
   only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 // ---- who to ride with. A new rider keeps his padlock until one has seen it fall off, like the pipes ----
 const newcomers = () => ORDER.filter(who => riderOpen(store.done, who) && !store.met.includes(who)); if (!store.met) store.met = ORDER.filter(who => riderOpen(store.done, who));
 function careers(add = true) {
-  music.stop(); school = null; state = 'career'; finger = null; const list = $('cards'), fresh = newcomers(); list.classList.remove('awake'); list.innerHTML = riderList(store.done, store.who, id => mine(id).wear, fresh); only('career'); if (add) layer('career'); $('career').scrollTop = 0;
+  theme(); school = null; state = 'career'; finger = null; const list = $('cards'), fresh = newcomers(); list.classList.remove('awake'); list.innerHTML = riderList(store.done, store.who, id => mine(id).wear, fresh); only('career'); if (add) layer('career'); $('career').scrollTop = 0;
   if (!fresh.length) return; const first = list.firstChild, here = () => list.firstChild === first && state === 'career'; void list.offsetWidth; list.classList.add('awake'); setTimeout(() => { if (here()) sound.play('unlock'); }, 500); setTimeout(() => { if (here()) { store.met.push(...fresh); save(store); } }, 1200);
 }
 $('cards').onclick = e => { const b = e.target.closest('[data-rider]'); if (!b) return; if (b.classList.contains('shut')) return no(b); store.who = b.dataset.rider; if (!store.met.includes(store.who)) store.met.push(store.who); save(store); sound.unlock(); sound.play('arm'); pick(); };
 function pick(add = true) {
-  music.stop(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
+  theme(); school = null; state = 'pick'; finger = null; const t = store.done, who = store.who; $('dotC').hidden = !news.outfit.some(id => id.endsWith('.' + who));
   $('pipes').innerHTML = pipeList(t, who, store.bests, unseen(who)); $('pipes').classList.remove('awake'); only('pick'); if (add) layer('pick'); $('pick').scrollTop = 0;
   const d = Math.min(devicePixelRatio || 1, lite ? 1 : 2); todraw = [...$('pipes').querySelectorAll('canvas')]; for (const q of todraw) { q.width = Math.round(q.clientWidth * d); q.height = Math.round(q.clientHeight * d); }
 }
@@ -249,6 +252,6 @@ function frame(now) {
 async function check() { const v = await newer(); if (v && (state === 'start' || state === 'end') && $('sheet').hidden) { $('update').textContent = `Update to v${v}`; $('update').hidden = false; } }
 $('update').onclick = () => { $('update').textContent = 'Updating'; update(); };
 
-$('version').textContent = `v${VERSION}`; try { if (history.state) history.replaceState(null, ''); } catch { /* fine */ } speaker(); home(); fonts().then(resize);
+$('version').textContent = `v${VERSION}`; try { if (history.state) history.replaceState(null, ''); } catch { /* fine */ } speaker(); sound.unlock(); home(); fonts().then(resize);
 new ResizeObserver(resize).observe(stage); requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('debug')) window.game = { get s() { return s; }, get state() { return state; }, input, store, pause, resume }; // for the scripts that test the game
