@@ -28,7 +28,7 @@ npm test
 | `js/crowd.js` | The people along the pipe, and how they react |
 | `js/people.js` | Makes the people: chances for age, sex, hair, clothes and the rest. Every run has its own town |
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
-| `js/cover.js` | The picture on the title screen: the pipe, the mountains, a rider and his line, from morning to night |
+| `js/cover.js` | The picture on the title screen: the pipe from morning to night, riders from both sides, and one who sprays the camera with snow |
 | `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
 | `js/music.js` | One song for each pipe and a theme for the menus, all in one tempo and on one count: a new song waits for the phrase to end |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |

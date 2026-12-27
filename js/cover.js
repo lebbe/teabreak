@@ -1,4 +1,4 @@
-// The title screen: we lie in the bottom of the pipe and look up it. One rider at a time drops in from the left wall, takes one big jump and rides past us, and the line he rides stays behind him for a while.
+// The title screen: we lie in the bottom of the pipe and look up it. Riders come down it from wall to wall, and the lines they ride stay behind them for a while. Now and then one of them stops right in front of us, and the snow hits the camera.
 // Meanwhile a day goes by: low sun, dusk, night with a moon, and a blue morning with snow. Like a printed poster: flat tones, silhouettes, one strong colour.
 // Everything is a real place in the room (x across, y up, z towards the mountain), and only a function of time.
 import { INK } from './art.js';
@@ -8,31 +8,49 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = t => t * 
 const hash = i => { let h = Math.imul(i ^ 0x5bd1e995, 0x27d4eb2d); h ^= h >>> 15; return (Math.imul(h, 0x85ebca6b) >>> 0) / 4294967296; };
 
 // ---- the ride. z is measured in focal lengths, so that a thing at z is 1 / z times its own size ----
-export const EVERY = 5.8, FLY = 1.95, SNOW = 1.3, LAST = 1.43, STEP = 1.57, TURNS = 3, GONE = .4; // a new rider every EVERY seconds. LAST: how far away the big jump is, STEP: how far he comes for each jump
-const LONG = 500, BEAT = FLY + SNOW, PACE = STEP / BEAT, START = LAST + STEP * TURNS, STAYS = 3.8;
-export const RIDE = (START - GONE) / PACE, TALL = 88;
-export const HERO = (TURNS - 1) * BEAT + SNOW + FLY / 2, OPEN = HERO - .7; // when he is at the top of the big jump
-/* Rider n, t seconds after he came into sight: { side, air: 0..1 or null, p, h, x, y, z }. side: the wall he is on his way to, or in the air above */
-export function path(n, t) {
-  const z = START - t * PACE, b = t / BEAT, i = Math.floor(b), s = (b - i) * BEAT, side = i % 2 ? -1 : 1, top = i === TURNS - 1 ? 142 : 100 + 26 * hash(n * 9 + i);
-  if (s < SNOW) { const u = s / SNOW, e = 4 * top / FLY * SNOW / (2 * EDGE), g = e * u + (3 - 3 * e) * u * u + (2 * e - 2) * u ** 3, p = side * EDGE * (2 * g - 1), q = ground(p); return { side, air: null, p, h: 0, x: q.x, y: q.y, z, i }; }
-  const u = (s - SNOW) / FLY, h = 4 * top * u * (1 - u); return { side, air: u, p: side * (EDGE + h), h, x: side * (WALL - 22 * Math.sin(Math.PI * u)), y: LIP + h, z, i };
+export const EVERY = 5.8, FLY = 1.95, SNOW = 1.3, GONE = .4, STAYS = 3.8; // a new rider of each sort every EVERY seconds. FLY, SNOW: seconds in the air and on the snow. STAYS: how long the line can be seen
+const LONG = 500, BEAT = FLY + SNOW, TURNS = 3;
+// last: how far away the last jump is, step: how far he comes for each jump. from, end: when he can be seen. Far away he would only be a speck, so he comes into sight as he drops in over the lip
+const sort = (last, step, from, end) => ({ last, step, start: last + step * TURNS, pace: step / BEAT, from, end: end || (last + step * TURNS - GONE) / (step / BEAT) });
+export const SORTS = {
+  big: sort(1.43, 1.57, 2 * BEAT - .35), // from the left, one big jump, and past us
+  across: sort(2.55, .85, BEAT - .8, 3 * BEAT + SNOW), // from the right, farther away: jumps on both sides, and leaves the picture to the left
+  stop: { from: FLY * .4, end: FLY + 1.75 + .45 } // from the right, straight at us, and stops
+};
+export const TALL = 88, HERO = (TURNS - 1) * BEAT + SNOW + FLY / 2, OPEN = HERO - .7; // when he is at the top of the big jump
+export const STOP = FLY + 1.75, CLEAR = 3.4; // when the one who stops stands still, and how long it takes before the camera is clean again
+const glide = (a, va, b, vb, T, t) => { const u = t / T; return a * (1 + 2 * u) * (1 - u) ** 2 + va * T * u * (1 - u) ** 2 + b * u * u * (3 - 2 * u) + vb * T * u * u * (u - 1); }; // from a to b in T seconds, with the speeds va and vb at the ends
+/* Where a rider is, t seconds after he started: { side, air: 0..1 or null, p, h, x, y, z }. side: the wall he is on his way to, or in the air above */
+export function path({ kind, n }, t) {
+  const flies = (side, u, top, z, i) => { const h = 4 * top * u * (1 - u); return { side, air: u, p: side * (EDGE + h), h, x: side * (WALL - 22 * Math.sin(Math.PI * u)), y: LIP + h, z, i }; }, rides = (side, p, z, i) => { const q = ground(p); return { side, air: null, p, h: 0, x: q.x, y: q.y, z, i }; };
+  if (kind === 'stop') { if (t < FLY) return flies(1, t / FLY, 120, 2.6 - .5 * t / FLY, 0); const s = Math.min(t, STOP) - FLY, T = STOP - FLY; return rides(-1, glide(EDGE, -480 / FLY, 88, -30, T, s), glide(2.1, -.5 / FLY, .66, -.35, T, s), 1); }
+  const K = SORTS[kind], z = K.start - t * K.pace, b = t / BEAT, i = Math.floor(b), s = (b - i) * BEAT, side = i % 2 ? -1 : 1, top = kind === 'big' && i === TURNS - 1 ? 142 : 100 + 26 * hash(n * 9 + i + (kind === 'big' ? 0 : 400));
+  if (s >= SNOW) return flies(side, (s - SNOW) / FLY, top, z, i);
+  const u = s / SNOW, e = 4 * top / FLY * SNOW / (2 * EDGE), g = e * u + (3 - 3 * e) * u * u + (2 * e - 2) * u ** 3; return rides(side, side * EDGE * (2 * g - 1), z, i);
 }
-export const IN = (TURNS - 1) * BEAT - .35; // he is not seen before he comes over the left lip for the big jump: far away he would only be a speck
-export const riders = time => { const out = []; for (let n = Math.floor((time + OPEN) / EVERY), k = 0; k < 3; k++, n--) { const t = time + OPEN - n * EVERY; if (t >= IN && t < RIDE + STAYS) out.push({ n, t }); } return out; }; // when the game opens, somebody is just leaving the lip
+// Everybody who can be seen, or whose line or snow can. When the game opens, somebody is just leaving the lip
+export function riders(time) {
+  const out = [], add = (kind, n, t) => { if (t >= SORTS[kind].from && t < SORTS[kind].end + STAYS) out.push({ kind, n, t }); };
+  for (let k = 0, n = Math.floor((time + OPEN) / EVERY); k < 4; k++, n--) {
+    const t = time + OPEN - n * EVERY; if (mod(n, 4) === 1) add('stop', n, t - HERO + FLY - .7); else add('big', n, t); // every fourth is one who stops
+    add('across', n, t - 3.1);
+  }
+  return out;
+}
 
 // ---- the riders: slim, without faces, and nobody in particular. A skeleton in the room, seen as a silhouette ----
 // x runs along the board towards the nose, y up from the board, z out over the toes. One is as tall as 100. hip, neck and the two hands (front, back)
 const POSE = {
-  ride: [[-2, 33, -9], [5, 57, 7], [33, 52, 16], [-25, 47, 9]], low: [[-5, 25, -11], [7, 47, 5], [37, 46, 10], [-29, 53, -4]], pop: [[0, 45, -3], [2, 73, 4], [27, 90, 8], [-29, 78, 2]],
+  ride: [[-2, 33, -9], [5, 57, 7], [33, 52, 16], [-25, 47, 9]], stop: [[4, 24, -12], [-6, 46, -2], [30, 58, 10], [-36, 52, -4]], low: [[-5, 25, -11], [7, 47, 5], [37, 46, 10], [-29, 53, -4]], pop: [[0, 45, -3], [2, 73, 4], [27, 90, 8], [-29, 78, 2]],
   indy: [[2, 21, -15], [-3, 43, 6], [27, 68, -4], [-5, 3, 6]], method: [[2, 24, 11], [-4, 49, 19], [12, 4, -6], [-31, 71, 24]], nose: [[5, 21, -12], [14, 43, 4], [38, 5, 3], [-16, 66, -10]], tail: [[-4, 22, -11], [-14, 43, 3], [15, 64, -6], [-38, 6, 2]], spin: [[0, 30, -8], [0, 55, 4], [15, 41, 17], [-13, 43, 16]]
 };
 const TRICKS = [['method', 0, 0, 34], ['spin', 720, 0, 10], ['tail', 0, 0, 24], ['indy', 360, 0, 18], ['nose', 0, 0, 22], ['indy', 0, -360, 12]]; // the grab, the extra turns, somersaults, and how much of the bottom of the board we see
 const blend = (a, b, t) => a.map((v, i) => v.map((q, j) => q + (b[i][j] - q) * t));
-export function pose(n, t, r) { // { j: joints, yaw, tip, a }: turned round himself, tipped towards us, and turned in the picture
-  const half = 180 * mod(r.i, 2), wall = -ground(r.p).a / RAD;
+export function pose({ kind, n }, t, r) { // { j: joints, yaw, tip, a }: turned round himself, tipped towards us, and turned in the picture
+  const half = r.side < 0 ? 180 : 0, wall = -ground(r.p).a / RAD;
+  if (kind === 'stop' && r.air === null) { const u = clamp((t - FLY) / (STOP - FLY)), brake = soft(clamp((t - STOP + .42) / .34)); return { j: blend(blend(POSE.ride, POSE.low, .7 * Math.sin(Math.PI * clamp(u * 1.3))), POSE.stop, brake), yaw: 154 - 62 * soft(clamp(u * 2.2)) - 92 * brake, tip: -30 * brake, a: wall * (1 - brake) }; } // the board points at us, and then he throws it across
   if (r.air === null) { const u = mod(t, BEAT) / SNOW, a = blend(POSE.ride, POSE.low, Math.sin(Math.PI * clamp(u * 1.15)) * .8); return { j: blend(a, POSE.pop, soft(clamp((u - .82) / .18)) * .75), yaw: half - r.side * 48 * Math.sin(Math.PI * u), tip: 10 * Math.sin(Math.PI * u), a: wall }; }
-  const u = r.air, big = TURNS - 1 === r.i, [id, spin, flip, tip] = TRICKS[mod(big ? n : n * 2 + r.i, TRICKS.length)], on = soft(clamp(Math.min((u - .1) / .2, (.9 - u) / .2))), up = Math.sin(Math.PI * u);
+  const u = r.air, big = kind === 'big' && TURNS - 1 === r.i, [id, spin, flip, tip] = TRICKS[mod(big ? n : n * 2 + r.i, TRICKS.length)], on = soft(clamp(Math.min((u - .1) / .2, (.9 - u) / .2))), up = Math.sin(Math.PI * u);
   const j = blend(blend(blend(POSE.ride, POSE.pop, .75), POSE.ride, soft(clamp(u * 5))), POSE[id], on); // out of the wall with the nose up, back into it with the nose down: half a turn at least
   return { j, yaw: half + (spin ? (spin + 180) * soft(clamp((u - .05) / .9)) : 26 * soft(clamp(u / .4)) + 154 * soft(clamp((u - .58) / .38))), tip: tip * on, a: -r.side * 90 * (1 - .74 * up) + r.side * flip * soft(clamp((u - .1) / .8)) };
 }
@@ -101,20 +119,33 @@ export function cover(c, { w, h, d = 1, time = 0, lite = false, top = 0, bottom 
   for (const s of [-1, 1]) { const a = at(s * WALL, LIP, NEARZ), b = at(s * WALL, LIP, FARZ), e = at(s * WALL, LIP - 7, NEARZ), f = at(s * WALL, LIP - 7, FARZ); c.fillStyle = C.rim; poly([a, b, f, e]); c.fill(); }
 
   // the lines in the snow and in the air, then the riders, the farthest first
-  const all = riders(time).reverse(); // the oldest is nearest
-  for (const { n, t } of all.slice().reverse()) {
-    const end = Math.min(t, RIDE), from = Math.max(IN + .2, t - STAYS), A = [], B = [], N = lite ? .06 : .035; if (end <= from) continue;
-    for (let s = from; ; s = Math.min(end, s + N)) { const r = path(n, s), q = path(n, s + .01), vp = (q.p * r.side - r.p * r.side) * r.side, vz = (q.z - r.z) * LONG, v = Math.hypot(vp, vz) || 1, wide = 9 * clamp((s - (t - STAYS)) / STAYS) ** .8, a = r.air === null ? ground(r.p).a : 0, op = -vz / v * wide, oz = vp / v * wide / LONG, tx = r.air === null ? Math.cos(a) : 0, ty = r.air === null ? Math.sin(a) : r.side;
+  const all = riders(time).map(q => ({ ...q, K: SORTS[q.kind], r: path(q, Math.min(q.t, SORTS[q.kind].end)) })).sort((a, b) => b.r.z - a.r.z);
+  for (const q0 of all) {
+    const { t, K } = q0; if (q0.kind === 'stop' && t > K.end) continue; const end = Math.min(t, K.end), stays = q0.kind === 'across' ? 1.7 : STAYS, from = Math.max(K.from + .2, t - stays), A = [], B = [], N = lite ? .06 : .035; if (end <= from) continue;
+    for (let s = from; ; s = Math.min(end, s + N)) { const r = path(q0, s), q = path(q0, s + .01), vp = (q.p * r.side - r.p * r.side) * r.side, vz = (q.z - r.z) * LONG, v = Math.hypot(vp, vz) || 1, wide = 9 * clamp((s - (t - stays)) / stays) ** .8, a = r.air === null ? ground(r.p).a : 0, op = -vz / v * wide, oz = vp / v * wide / LONG, tx = r.air === null ? Math.cos(a) : 0, ty = r.air === null ? Math.sin(a) : r.side;
       A.push(at(r.x + tx * op, r.y + ty * op, Math.max(.1, r.z + oz))); B.unshift(at(r.x - tx * op, r.y - ty * op, Math.max(.1, r.z - oz))); if (s >= end) break; }
     c.fillStyle = C.line; c.strokeStyle = C.line; poly([...A, ...B]); c.lineWidth = 1.3 * d; c.stroke(); c.fill();
   }
-  for (const { n, t } of all.slice().reverse()) if (t < RIDE) { const r = path(n, t), [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((t - IN) / .35); const air = clamp((r.z - 2.6) / (START - 2.6)) ** 1.3; rider(c, pose(n, t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], air) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
+  for (const q of all) if (q.t < q.K.end) { const { r } = q, [x, y] = at(r.x, r.y, r.z); c.globalAlpha = clamp((q.t - q.K.from) / .35); rider(c, pose(q, q.t, r), x, y, TALL * u / r.z, { rim: C.rim, sil: between(C.sil, C.near[0], clamp((r.z - 2.6) / 3.5)) }, d); c.globalAlpha = 1; } // far away he is as pale as the forest
 
   // snow: what the board throws up, and what falls.
-  c.fillStyle = C.rim; for (const { n, t } of all) for (let i = Math.max(0, Math.floor((t - 1.2) / BEAT - 1)); i < TURNS; i++) for (const lands of [0, 1]) { // out of the lip, and where he comes down again
-    const t0 = (i + (lands ? 1 : 0)) * BEAT + (lands ? .06 : SNOW), a = t - t0; if (a < 0 || a > 1 || t0 > RIDE) continue; const r = path(n, t0 + .001), s = (lands ? -1 : 1) * r.side; c.beginPath();
+  c.fillStyle = C.rim; for (const q0 of all) if (q0.kind !== 'stop') for (let { n, t, K } = q0, i = Math.max(0, Math.floor((t - 1.2) / BEAT - 1)); i < TURNS; i++) for (const lands of [0, 1]) { // out of the lip, and where he comes down again
+    const t0 = (i + (lands ? 1 : 0)) * BEAT + (lands ? .06 : SNOW), a = t - t0; if (a < 0 || a > 1 || t0 > K.end || t0 < K.from) continue; const r = path(q0, t0 + .001), s = (lands ? -1 : 1) * r.side; c.beginPath();
     for (let q = 0; q < (lite ? 9 : 20); q++) { const g = hash(q + i * 31 + n * 7), k = hash(q + 90), v = a * (1 - .35 * a), [X, Y] = at(r.x - s * v * (6 + 74 * g), r.y + v * (150 * k + 20) - 190 * a * a, r.z - .12 * v * k), m = (1.2 + 3.6 * hash(q + 7)) * (1 - a) * u / r.z; c.moveTo(X + m, Y); c.arc(X, Y, m, 0, 7); } c.fill(); }
   c.fillStyle = '#ffffff'; const N = Math.round((lite ? 26 : 60) * (.35 + C.snow)), W = w + 40 * d, H = h + 40 * d;
   for (const far of [1, 0]) { c.globalAlpha = far ? .55 : .85; c.beginPath(); for (let i = far; i < N; i += 2) { const g = hash(i + 700), r = (far ? .8 + g * .7 : 1.4 + g * 1.3) * d, v = (far ? 15 : 30) * (1 + g) * d, x = mod(hash(i) * W + time * v * .55 + Math.sin(time * .7 + i) * 9 * d, W) - 20 * d, y = mod(hash(i + 200) * H + time * v, H) - 20 * d, a = clamp(N - i); c.moveTo(x + r * a, y); c.arc(x, y, r * a, 0, 7); } c.fill(); }
+  for (const q of all) if (q.kind === 'stop' && q.t > STOP - .16) { const r = path(q, STOP), [x, y] = at(r.x, r.y, r.z); lens(c, q.n, q.t - STOP + .16, x, y, { w, h, d }, C); }
   c.restore();
+}
+// The snow on the camera, t seconds after the first of it left the board at x, y. Lumps fly out to a place each, cover everything, and slide off
+export const COLS = 7, ROWS = 11;
+export const lump = (n, i, t, x, y, { w, h }) => { // [x, y, size], or null
+  const a = hash(n * 131 + i), b = hash(n * 57 + i + 900), X = (i % COLS + .5 + (a - .5) * .7) / COLS * w, Y = (Math.floor(i / COLS) + .5 + (b - .5) * .7) / ROWS * h, far = Math.hypot(X - x, Y - y) / Math.hypot(w, h), size = Math.max(w / COLS, h / ROWS) * (1 + .35 * a);
+  const out = clamp((t - far * .16 - b * .05) / .24), off = Math.max(0, t - .7 - 1.1 * hash(n + i % COLS * 5 + 77) * .6 - .45 * (1 - Y / h) - .3 * b); if (!out) return null; const e = 1 - (1 - out) ** 2, k = e * clamp(1 - off / 1.15); return k ? [x + (X - x) * e, y + (Y - y) * e + off * off * h * .42, size * k] : null;
+};
+function lens(c, n, t, x, y, S, C) {
+  const all = []; for (let i = 0; i < COLS * ROWS; i++) { const q = lump(n, i, t, x, y, S); if (q) all.push([...q, i]); }
+  const blobs = (dx, dy, k) => { c.beginPath(); for (const [X, Y, R, i] of all) for (let j = 0; j < 4; j++) { const g = hash(i * 7 + j), w = g * 7 + j * 1.7, q = j ? .55 + .2 * g : 1, a = R * q * k, o = j ? R * .72 : 0, px = X + Math.cos(w) * o + dx * R, py = Y + Math.sin(w) * o + dy * R; c.moveTo(px + a, py); c.arc(px, py, a, 0, 7); } c.fill(); };
+  c.globalAlpha = 1; c.fillStyle = C.shade[0]; blobs(.05, .13, 1); c.fillStyle = '#ffffff'; blobs(0, 0, 1); // white, with a soft shadow under each lump
+  c.fillStyle = C.shade[0]; c.globalAlpha = .28; for (const [X, Y, R, i] of all) if (hash(i + n) < .3) { c.beginPath(); c.arc(X, Y, R * .62, .1, 2.6); c.arc(X - R * .1, Y - R * .16, R * .62, 2.3, .4, true); c.fill(); } c.globalAlpha = 1;
 }
