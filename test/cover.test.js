@@ -1,20 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cover, layout, light, path, riders, lump, pose, DAY, EVERY, HERO, SORTS, SLAM, STOP, CLEAR, COLS, ROWS, TALL } from '../js/cover.js';
+import { cover, layout, light, path, riders, lump, pose, DAY, HERO, SORTS, STOP, CLEAR, COLS, ROWS, TALL, TOP, HIT } from '../js/cover.js';
 import { EDGE, LIP, WALL } from '../js/sim.js';
 
 test('the title screen can be loaded without a browser', () => assert.equal(typeof cover, 'function'));
 test('a rider follows the snow, leaves from the lip and lands on the wall, without a jump in the line', () => {
   for (const kind in SORTS) for (let n = 0; n < 8; n++) for (let q = { kind, n }, t = SORTS[kind].from, was = path(q, t); t < SORTS[kind].end; t += 1 / 240) {
-    const r = path(q, t); assert.ok(Math.hypot(r.x - was.x, r.y - was.y) < 6, `rider ${n} at ${t.toFixed(2)}`); assert.ok(r.z <= was.z && r.z > .3);
+    const r = path(q, t); assert.ok(Math.hypot(r.x - was.x, r.y - was.y) < 6, `rider ${n} at ${t.toFixed(2)}`); assert.ok(r.z <= was.z && r.z > .04);
     if (r.air === null) assert.ok(Math.abs(r.p) <= EDGE + 1e-6 && r.y <= LIP + 1e-6); else assert.ok(r.y >= LIP && Math.abs(r.x) <= WALL);
     was = r;
   }
 });
-test('there is nearly always somebody, never a crowd, from both sides, and one is in the air when the game opens', () => {
-  const met = new Set(); for (let t = 0, empty = 0; t < 200; t += .1) { const all = riders(t).filter(q => q.t < SORTS[q.kind].end); all.forEach(q => met.add(q.kind)); assert.ok(all.length < 5); empty = all.length ? 0 : empty + .1; assert.ok(empty < 1, `nobody at ${t.toFixed(1)}`); }
-  assert.deepEqual([...met].sort(), ['across', 'big', 'slam', 'stop']); assert.ok(riders(0).some(q => q.kind === 'big' && path(q, q.t).air !== null)); assert.ok(EVERY > 0);
-  for (const [kind, side] of [['big', -1], ['across', 1], ['slam', -1], ['stop', 1]]) assert.equal(path({ kind, n: 3 }, SORTS[kind].from).side, side, 'the lip he comes over');
+test('they come from the top of the pipe and are gone only when they have passed the camera, or behind the snow or the dark', () => {
+  const met = {}; for (let t = 0; t < 400; t += .1) for (const q of riders(t)) if (q.t < SORTS[q.kind].end) (met[`${q.kind} ${q.n}`] ||= []).push(q);
+  assert.deepEqual([...new Set(Object.keys(met).map(k => k.split(' ')[0]))].sort(), Object.keys(SORTS).sort());
+  for (const [w, h, top, bottom] of [[320, 568, 167, 137], [390, 760, 190, 137], [430, 932, 203, 137], [696, 1024, 208, 137]]) for (const kind in SORTS) for (let n = 0; n < 6; n++) {
+    const K = SORTS[kind], q = { kind, n }, { u, x } = layout({ w, h, top, bottom }), a = path(q, K.from), b = path(q, K.end); assert.ok(Math.abs(a.z - TOP) < 1e-6); if (kind === 'stop' || kind === 'dark') continue;
+    for (const sway of [-9, 9]) { const X = x + (b.x - 62 - sway) * u / b.z, half = TALL * u / b.z * .6; assert.ok(X + half < 0 || X - half > w, `${kind} ${n} is still in the picture at ${w}: ${X.toFixed()}`); }
+  }
+  assert.ok(path({ kind: 'dark', n: 7 }, HIT).z < .06); assert.ok(riders(0).some(q => q.kind === 'big' && Math.abs(q.t - HERO + .7) < 1e-6), 'one is on his way up when the game opens');
+  for (let t = 0; t < 300; t += .5) { const n = riders(t).filter(q => q.t < SORTS[q.kind].end && path(q, q.t).z < 4).length; assert.ok(n > 0 && n < 5, `${n} near at ${t}`); }
 });
 test('the snow covers the whole camera, and then it is clean again before the line of the next one is gone', () => {
   for (const [w, h] of [[320, 568], [430, 932], [768, 1024]]) for (const n of [1, 5, 9, 13]) {
@@ -42,5 +47,5 @@ test('he turns all the way from the lip to the landing, as in real life, and the
 });
 test('somebody falls, but very rarely, and he always gets up and rides on', () => {
   const falls = new Set(); for (let t = 0; t < 1200; t += .5) for (const q of riders(t)) if (q.kind === 'slam') falls.add(q.n); assert.ok(falls.size >= 7 && falls.size <= 10, `${falls.size} in twenty minutes`);
-  const q = { kind: 'slam', n: 14 }, lies = pose(q, SLAM + 2, path(q, SLAM + 2)), rides = pose(q, SORTS.slam.end - .9, path(q, SORTS.slam.end - .9)); assert.equal(Math.abs(Math.round(Math.cos(lies.a * Math.PI / 180))), 0); assert.ok(Math.cos(rides.a * Math.PI / 180) > .7);
+  const q = { kind: 'slam', n: 20 }, lies = pose(q, 2, path(q, 2)), rides = pose(q, 4.1, path(q, 4.1)); assert.equal(Math.abs(Math.round(Math.cos(lies.a * Math.PI / 180))), 0); assert.ok(Math.cos(rides.a * Math.PI / 180) > .7);
 });
