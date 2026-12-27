@@ -24,8 +24,8 @@ export function tricks(who) {
 // ---- pictures. Every one has the same scale, W by H; MID is the middle of each, measured so that nothing is cut off ----
 const W = 380, H = 310, INK = '#1c1235', RED = '#c40f3b';
 export const MID = { frontflip: [0, -42], backflip: [0, -42], spin: [0, -112], method: [0, -99], indy: [0, -106], nose: [0, -99], tail: [0, -97], tea: [0, -104], selfie: [0, -102], starfish: [0, -120], superman: [0, -92],
-  handplant: [0, -48], headstand: [0, -60], sitdown: [0, -22], claws: [0, 74], mctwist: [0, -40], cannonball: [0, -33], rocking: [-20, -80], angel: [-10, -100] };
-const WALLS = ['handplant', 'headstand', 'sitdown', 'claws'], OUTS = ['mctwist', 'cannonball', 'rocking', 'angel'], STILL = { mctwist: .2, cannonball: .03, rocking: .1, angel: .08 };
+  handplant: [0, -48], headstand: [0, -60], sitdown: [0, -22], roar: [0, -78], mctwist: [0, -40], cannonball: [0, -33], rocking: [-20, -80], angel: [-10, -100] };
+const WALLS = ['handplant', 'headstand', 'sitdown', 'roar'], OUTS = ['mctwist', 'cannonball', 'rocking', 'angel'], STILL = { mctwist: .2, cannonball: .03, rocking: .1, angel: .08 };
 // The edge of the pipe: deck to the right, the wall curving down to the floor on the left
 const EDGE = `<path d="M0 0H420V420H-420V140C-95 138 -5 100 0 0Z" fill="#fff" stroke="${INK}" stroke-width="5"/><path d="M-4 52Q-2 30 0 0H420" fill="none" stroke="#ff4d5e" stroke-width="11"/>`;
 const curl = d => `<path d="${d}" fill="none" stroke="#fff" stroke-width="9"/>`;

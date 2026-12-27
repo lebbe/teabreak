@@ -14,10 +14,10 @@ export const RIDERS = {
   billie: { name: 'Billie', up: 'method', down: 'indy', wall: 'handplant', out: 'mctwist', flips: 1, flipT: .84, spinT: .54, push: 1 },
   tank: { name: 'Tank', up: 'nose', down: 'tail', wall: 'headstand', out: 'cannonball', flips: 3, flipT: .78, spinT: .62, push: 1 },
   gerd: { name: 'Gerd', up: 'tea', down: 'selfie', wall: 'sitdown', out: 'rocking', flips: 1, flipT: .88, spinT: .4, push: 1 },
-  yeti: { name: 'Yeti', up: 'starfish', down: 'superman', wall: 'claws', out: 'angel', flips: 1, flipT: .94, spinT: .66, push: 1.12 }
+  yeti: { name: 'Yeti', up: 'starfish', down: 'superman', wall: 'roar', out: 'angel', flips: 1, flipT: .94, spinT: .66, push: 1.12 }
 };
 export const TRICKS = { method: ['Method', 300], indy: ['Indy', 250], nose: ['Nose grab', 280], tail: ['Tail grab', 280], tea: ['Tea break', 400], selfie: ['Selfie', 350], starfish: ['Starfish', 350], superman: ['Superhero', 450],
-  handplant: ['Handplant', 500], headstand: ['Headstand', 500], sitdown: ['Sit-down', 500], claws: ['Claw hang', 500], mctwist: ['McTwist', 1300], cannonball: ['Cannonball', 1300], rocking: ['Rocking chair', 1300], angel: ['Snow angel', 1300] };
+  handplant: ['Handplant', 500], headstand: ['Headstand', 500], sitdown: ['Sit-down', 500], roar: ['Monster roar', 500], mctwist: ['McTwist', 1300], cannonball: ['Cannonball', 1300], rocking: ['Rocking chair', 1300], angel: ['Snow angel', 1300] };
 
 // The pipes. win: how long the right moment at the edge lasts, tol: how much of a turn may be missing on landing, pts: what it pays
 export const PIPES = {

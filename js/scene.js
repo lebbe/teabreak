@@ -53,7 +53,7 @@ const FAR_PEAKS = [[-560, 250, 260], [-300, 330, 250], [-70, 250, 210], [180, 29
 export const raised = h => soft(clamp(Math.min(h.t / BLEND, h.end === null ? 1 : 1 - h.end / BLEND))); // 0 on the snow, 1 up on the edge
 export function place(s) {
   if (s.mode === 'ready') return { x: -(WALL + 6), y: -LIP, a: 0 }; // on the edge, waiting for the countdown
-  if (s.hang) { const k = raised(s.hang), d = s.hang.side; return { x: d * (WALL + (s.hang.id === 'claws' ? -14 : 10) * k), y: -LIP, a: -d * 90 * (1 - k) }; }
+  if (s.hang) { const k = raised(s.hang), d = s.hang.side; return { x: d * (WALL + 10 * k), y: -LIP, a: -d * 90 * (1 - k) }; }
   if (!s.air) { const g = ground(s.p); return { x: g.x, y: -g.y, a: -g.a / RAD }; }
   const a = s.air, t = clamp(a.t / a.T), up = Math.sin(Math.PI * t); return { x: a.side * (WALL - 34 * Math.min(1, up * 1.6)), y: -(LIP + Math.max(0, a.h)), a: -a.side * 90 * (1 - .62 * up) };
 }

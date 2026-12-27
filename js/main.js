@@ -169,7 +169,7 @@ function react(e) {
   if (e.type === 'pop') { fx.puff(at.x, at.y, e.q === 1 ? 16 : 7); if (e.q === 1) fx.say('Perfect!', '', '#ffe14d', .7); }
   if (e.type === 'land' || e.type === 'trick' || e.type === 'crash') fx.shake = e.type === 'crash' ? 1 : .45; if (e.type === 'land') fx.puff(at.x, at.y, 12); if (e.type === 'trick') { fx.puff(at.x, at.y, 26, 240); if (e.tea) { fx.say('Tea Break 720!', `+${num(e.pts)}`, '#ffe14d'); fx.puff(at.x, at.y - 60, 40, 420, '#ffe9c9'); sound.play('kettle'); fx.firework(at.x * .4, -700); } else fx.say(e.name, `${school ? '' : `+${num(e.pts)}`}${e.rough ? '  Shaky' : ''}`, e.rough ? '#ffb9a8' : '#ffe14d'); joy = e.tea ? 4 : e.rough ? .4 : 1.6; }
   if (e.type === 'trick') mission(reached(s, e.jump)); if (e.type === 'pleased') { fx.say('The crowd goes wild!', school ? '' : `+${num(e.more)}`, '#ffe14d'); joy = 3; for (let i = 0; i < 3; i++) fx.firework((i - 1) * 190 + Math.random() * 60, -640 - Math.random() * 260); mission(reached(s, null)); } if (e.type === 'crash' || e.type === 'done') { mission(reached(s, null)); }
-  if (e.type === 'hang') { fx.puff(at.x, at.y, 14); joy = 0; } if (e.type === 'trick' && e.id === 'cannonball') { fx.shake = 1; fx.puff(at.x, at.y, 70, 620); }
+  if (e.type === 'hang') { fx.puff(at.x, at.y, 14); joy = 0; if (s.hang.id === 'roar') sound.play('roar'); } if (e.type === 'trick' && e.id === 'cannonball') { fx.shake = 1; fx.puff(at.x, at.y, 70, 620); }
   if (e.type === 'crash') music.far(true); if (e.type === 'up') music.far(false);
   if (e.type === 'crash') { fx.puff(at.x, at.y, 40, 320); fx.say('Ouch!', WHY[e.by], '#ff8d9c'); navigator.vibrate?.(60); } if (e.type === 'up') { joy = 1.8; fx.puff(at.x, at.y, 14); } if (e.type === 'done') { fx.say("Time's up!", '', '#ffe14d'); joy = 3; } if (e.type === 'over') finish();
 }
@@ -252,6 +252,7 @@ function frame(now) {
     drop = Math.max(0, drop - dt / .3); acc += dt;
     while (acc >= DT && state === 'run') { acc -= DT; was = place(s); if (school?.before(input)) { input.press = input.release = false; input.swipes = []; acc = 0; break; } if (s.air) lastTop = s.air.top / METER; step(s, input); school?.after(); input.press = input.release = false; input.swipes = []; depth += DT * SPEED * pace(s); if (s.mode === 'run' || s.mode === 'fall') trail.add(s, depth); if (s.mode === 'run') { if (!s.air && s.tick % 2 === 0 && Math.abs(s.v) > 300) { const g = place(s); fx.puff(g.x, g.y, 1, 90 + Math.abs(s.v) * .12, '#ffffff', -s.v * .16); } } for (const e of [...s.events]) react(e); } hud(); if (school) board(dt);
   }
+  if (state === 'run' && s.hang?.id === 'roar' && s.hang.t % 1.25 > .75) fx.shake = Math.max(fx.shake, .4); // everything trembles while the yeti roars
   fx.step(dt); paint(state === 'run' ? acc / DT : 1);
 }
 async function check() { const v = await newer(); if (v && (state === 'start' || state === 'end') && $('sheet').hidden) { $('update').textContent = `Update to v${v}`; $('update').hidden = false; } }

@@ -63,18 +63,23 @@ Object.assign(POSES, {
   handplant: p({ turn: 10, hip: 122, by: -68, br: 14, rot: 170, lean: 10, head: -62, gripL: 1, gl: -20, handL: 'grip', handRx: 22, handRy: -60, armR: 'front', hairUp: -30, mouth: 'open' }),
   headstand: p({ turn: 0, hip: 124, by: -46, rot: 180, handLx: -52, handLy: -18, handRx: 52, handRy: -18, mouth: 'grit' }),
   sitdown: p({ turn: 10, hip: 16, by: 54, br: 4, lean: -4, head: 8, handLx: 2, handLy: 26, handRx: -2, handRy: 28, handL: 'grip', handR: 'grip', armL: 'front', armR: 'front', mouth: 'smile' }),
-  claws: p({ turn: 0, hip: -96, by: 188, handLx: -8, handLy: -62, handRx: 8, handRy: -62, handL: 'grip', handR: 'grip', mouth: 'open', armL: 'front', armR: 'front' }),
+  roar: p({ turn: 0, hip: 82, stance: 36, lean: 0, handLx: 12, handLy: 26, handRx: -12, handRy: 26, handL: 'grip', handR: 'grip', armL: 'front', armR: 'front', mouth: 'grit' }),
   mctwist: p({ turn: 14, hip: 40, lean: 18, head: -8, br: -10, gripL: 1, gl: 4, handL: 'grip', handRx: 40, handRy: -34, hairUp: 24, mouth: 'open' }),
   cannonball: p({ turn: 20, hip: 32, lean: 24, head: 4, handLx: -10, handLy: 40, handRx: 22, handRy: 40, hairUp: 22, mouth: 'grit' }),
   rocking: p({ turn: 24, hip: 44, hipX: -14, lean: -34, head: 16, handLx: -20, handLy: -30, handRx: 18, handRy: -34, armL: 'back', armR: 'back', mouth: 'smile' }),
   angel: p({ turn: 0, hip: 90, stance: 36, handLx: -56, handLy: 0, handRx: 56, handRy: 0, mouth: 'smile' })
 });
+const smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
 export function stunt(id, u = .5, time = 0) {
   const q = { ...POSES[id] }, w = Math.sin(time * 9);
   if (id === 'handplant') { q.rot += Math.sin(time * 5) * 4; q.br += w * 5; }
   if (id === 'headstand') q.turn = time * 420 % 360;
   if (id === 'sitdown') { q.br += Math.sin(time * 5) * 9; q.handLy += w * 3; q.handRy -= w * 3; q.head += Math.sin(time * 2.5) * 5; }
-  if (id === 'claws') { q.hipX = Math.sin(time * 4) * 7; q.bx = Math.sin(time * 4 - .5) * 15; q.br = Math.sin(time * 4 - .5) * -9; }
+  if (id === 'roar') { // beats his chest, then throws his arms out and roars, over and over
+    const v = time % 1.25, out = smooth(Math.min((v - .7) / .1, (1.25 - v) / .1)), beat = Math.sin(time * 27);
+    q.handLx -= 26 * Math.max(0, beat); q.handLy -= 12 * Math.max(0, beat); q.handRx += 26 * Math.max(0, -beat); q.handRy -= 12 * Math.max(0, -beat); q.hip += beat * 2; q.head = beat * 3;
+    for (const [k, v1] of Object.entries({ handLx: -50 - w * 3, handLy: -30, handRx: 50 + w * 3, handRy: -30, hip: 92, lean: -4, head: -8 + w * 5, hairUp: 26 })) q[k] += (v1 - q[k]) * out; if (out > .4) q.mouth = 'open';
+  }
   if (id === 'mctwist') { q.rot -= 360 * u; q.turn += 360 * u; }
   if (id === 'cannonball') q.rot += 720 * u;
   if (id === 'rocking') q.rot = -28 + Math.sin(u * Math.PI * 4) * 30;
