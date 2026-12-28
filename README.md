@@ -31,11 +31,18 @@ npm test
 | `js/cover.js` | The picture on the title screen: the pipe from morning to night, riders from both sides, and one who sprays the camera with snow |
 | `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
 | `js/music.js` | One song for each pipe and a theme for the menus, all in one tempo and on one count: a new song waits for the phrase to end |
+| `editor.html`, `js/editor.js` | The song editor: screen, mouse, touch and keys |
+| `js/song.js` | What the editor does to notes, and how a song is opened and written out |
+| `js/player.js` | Plays the song in the editor with the band from the game |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
 
 Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).
+
+## The song editor
+
+**https://lebbe.github.io/teabreak/editor.html** is a piano roll for the four songs of the pipes, and for new ones. Mouse and keys work as in Ableton Live, and `?` shows them all. Changes are kept in the browser. **Export** gives the song as code, to put in `SONGS` in `js/music.js`, or as a MIDI file. The menu theme is not in the editor.
 
 ## Testing
 

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Song editor · Tea Break 720</title>
+<meta name="description" content="A simple piano roll for the songs of Tea Break 720.">
+<meta name="theme-color" content="#1c1235">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+<header>
+  <button id="play" aria-label="Play"></button>
+  <select id="songs" aria-label="Song"></select>
+  <button id="setup">Song</button>
+  <span class="gap"></span>
+  <button id="undo" class="icon" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5L4 10L9 15M5 10H14Q20 10 20 15T14 20H10"/></svg></button>
+  <button id="redo" class="icon" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 5L20 10L15 15M19 10H10Q4 10 4 15T10 20H14"/></svg></button>
+  <button id="out">Export</button>
+  <button id="help" class="icon" aria-label="Shortcuts">?</button>
+</header>
+<nav id="tabs" aria-label="Instruments"></nav>
+<main id="roll" tabindex="-1">
+  <div id="sheet">
+    <div id="corner"><span>Loop</span><span>Bar</span><span>Chord</span></div>
+    <div id="ruler"><div id="loop"><i id="brace"></i></div><div id="bars"></div><div id="chords"></div><i id="flag"></i></div>
+    <div id="keys"></div>
+    <div id="grid"><div id="paper"></div><div id="notes"></div><i id="marker"></i><i id="head" hidden></i><i id="box" hidden></i></div>
+  </div>
+</main>
+<footer>
+  <button id="draw" title="Draw (B)"><svg viewBox="0 0 24 24"><path d="M4 20L5 15L16 4L20 8L9 19Z"/></svg><span>Draw</span></button>
+  <label title="Grid (Ctrl+1 finer, Ctrl+2 wider)"><span>Grid</span><select id="step"><option value="1">1/16</option><option value="2">1/8</option><option value="4">1/4</option><option value="8">1/2</option><option value="16">1 bar</option></select></label>
+  <button id="copy" title="Duplicate (Ctrl+D)"><svg viewBox="0 0 24 24"><path d="M9 9H20V20H9ZM5 15H4V4H15V5"/></svg><span>Duplicate</span></button>
+  <button id="bin" title="Delete"><svg viewBox="0 0 24 24"><path d="M4 7H20M9 7V4H15V7M6 7L7 20H17L18 7"/></svg><span>Delete</span></button>
+  <button id="minus" class="icon" aria-label="Zoom out">−</button><button id="plus" class="icon" aria-label="Zoom in">+</button>
+  <button id="game" title="Hear it built up over a minute, as in the game">As in the game</button>
+  <p id="hint" aria-live="polite"></p>
+</footer>
+<div id="toast" role="status"></div>
+<dialog id="about"></dialog>
+<script type="module" src="js/editor.js"></script>
+</body>
+</html>

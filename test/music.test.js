@@ -3,10 +3,10 @@ import { SONGS, THEME, BPM, PHRASE, Conductor, FORM, line, part, menu, start, go
 const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 test('every pipe has its own song, and every bar adds up', () => {
   assert.deepEqual(Object.keys(SONGS), Object.keys(PIPES)); const seen = new Set();
-  for (const [id, s] of Object.entries(SONGS)) { assert.equal(s.chords.length, 4); assert.equal(s.tune.length, 8); for (const k of ['kick', 'hat', 'shake', 'clap']) assert.equal(s[k].length, 16, `${id} ${k}`); seen.add(s.tune.join());
-    s.tune.forEach((bar, i) => { const l = line(bar); assert.equal(l.reduce((n, q) => n + q.len, 0), 16, `${id} ${i}`); assert.ok(l.every(q => q.name === 'r' || q.f > 300 && q.f < 1500), `${id} ${i}`);
+  for (const [id, s] of Object.entries(SONGS)) { assert.ok([4, 8, 16].includes(s.tune.length)); assert.equal(s.tune.length % s.chords.length, 0); for (const k of ['kick', 'hat', 'shake', 'clap']) for (const row of [s[k]].flat()) assert.equal(row.length, 16, `${id} ${k}`); let over = 0; seen.add(s.tune.join());
+    s.tune.forEach((bar, i) => { const l = line(bar), long = l.reduce((n, q) => n + q.len, 0); if (over) assert.ok(l[0].name === 'r' && l[0].len >= Math.min(over, 16), `${id} ${i}: the last note still rings`); over = Math.max(0, over - 16, long - 16); assert.ok(long === 16 || long > 16 && l.at(-1).f && l.at(-1).at < 16, `${id} ${i}`); assert.ok(l.every(q => q.name === 'r' || q.f > 300 && q.f < 1500), `${id} ${i}`);
       // at least half of the bar rests on the chord
-      const root = KEYS.indexOf(s.chords[i % 4]), on = l.filter(q => [0, 3, 4, 7].includes((KEYS.indexOf(q.name.slice(0, -1)) - root + 12) % 12) || q.name === 'r').reduce((n, q) => n + q.len, 0); assert.ok(on >= 8, `${id} bar ${i + 1}: ${on}`); }); }
+      const root = KEYS.indexOf(s.chords[i % s.chords.length]), on = l.filter(q => [0, 3, 4, 7].includes((KEYS.indexOf(q.name.slice(0, -1)) - root + 12) % 12) || q.name === 'r').reduce((n, q) => n + q.len, 0); assert.ok(on >= 8, `${id} bar ${i + 1}: ${on}`); }); }
   assert.equal(seen.size, 4);
 });
 test('the song lasts the whole minute and goes on after it', () => { const bars = FORM.reduce((n, f) => n + f[0], 0); assert.ok(bars * 240 / BPM > 60); assert.equal(part(0).who, FORM[0][1]); assert.equal(part(bars).who, FORM[1][1]); for (let b = 0; b < 300; b++) assert.ok(part(b)); });

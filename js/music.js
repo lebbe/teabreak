@@ -1,5 +1,6 @@
 // One song for each pipe and a theme for the menus, played live by the phone: punk chords, a bass that jumps an octave between the beats, a loud lead and techno drums.
 // A melody is written bar by bar, one line for each chord: note.length, in sixteenths, r is a rest. Every bar is 16.
+// A song may also write out its bass (low) and its guitar (riff) in the same way, and give kick, hat, shake and clap one pattern for each bar. The last note of a bar may ring on into the next one, which then starts with a rest. The editor (editor.html) writes all of this.
 // All songs share one tempo and one count, so that one can take over from another without a stumble.
 export const BPM = 142, PHRASE = 4; // a phrase is four bars, 16 beats: the only place where the song may change
 export const SONGS = {
@@ -57,10 +58,11 @@ function drums(ac) {
   return { soft: kick(2.2), hard: kick(6), clap: make(.22, t => high() * (t < .03 ? Math.exp(-(t % .01) * 260) : Math.exp(-(t - .03) * 24)) * 1.1), shake: make(.045, t => high() * Math.exp(-t * 90)), hat: make(.17, t => high() * Math.exp(-t * 17)), crash: make(1.5, t => high() * Math.exp(-t * 3.2)), snare: make(.13, t => (high() * .8 + Math.sin(t * 1250) * .5) * Math.exp(-t * 26)) };
 }
 export const LOUD = .5;
+const beat = (row, bar) => typeof row === 'string' ? row : row[bar % row.length]; // one pattern for all bars, or one for each
 const run = (row, i) => { let n = 1; while (i + n < 16 && row[i + n] === '.') n++; return n; }; // how long until the next one in a pattern
 export class Band {
   constructor(ac, to, where) {
-    const s = this.song = where === 'menu' ? THEME : SONGS[where], G = v => { const g = ac.createGain(); g.gain.value = v; return g; }; this.ac = ac; this.beat = 60 / BPM; this.step = 0; this.where = where; this.lines = s.tune?.map(line); this.kit = (Band.kits ||= new WeakMap()).get(ac) || drums(ac); Band.kits.set(ac, this.kit);
+    const s = typeof where === 'object' ? where : where === 'menu' ? THEME : SONGS[where], G = v => { const g = ac.createGain(); g.gain.value = v; return g; }; this.ac = ac; this.beat = 60 / BPM; this.step = 0; this.where = where; this.off = ''; this.learn(s); this.kit = (Band.kits ||= new WeakMap()).get(ac) || drums(ac); Band.kits.set(ac, this.kit);
     this.bus = G(s.loud || LOUD); const tight = ac.createDynamicsCompressor(); tight.threshold.value = -14; tight.ratio.value = 5; tight.release.value = .12; this.cut = ac.createBiquadFilter(); this.cut.type = 'lowpass'; this.cut.frequency.value = s.air || 19000; this.cut.connect(tight).connect(this.bus).connect(to);
     this.drum = G(s.drums || 1); this.drum.connect(this.cut); this.duck = G(1); this.duck.connect(this.cut); this.all = [];
     const voice = (parts, tone, q, dirt) => { const amp = G(0), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = tone; f.Q.value = q; const os = parts.map(([type, mul, cents, vol]) => { const o = ac.createOscillator(), g = G(vol); o.type = type; o.detune.value = cents; o.connect(g); if (dirt) g.connect(dirt); else g.connect(f); o.start(); this.all.push(o); return { o, mul }; }); if (dirt) dirt.connect(f); f.connect(amp); return { os, amp, f }; };
@@ -70,21 +72,25 @@ export class Band {
     this.lead = voice([[s.wave, 1, -14, .3], [s.wave, 1, 0, .3], [s.wave, 1, 14, .3], ['square', .5, 0, .14]], 6500, .8); this.top = voice([[s.wave, 2, -9, .3], [s.wave, 2, 9, .3]], 7500, .7);
     const echo = ac.createDelay(1), [again, much] = s.echo || [.34, .3], back = G(again), wet = G(much); echo.delayTime.value = this.beat * .75; echo.connect(back).connect(echo); echo.connect(wet).connect(this.duck); for (const v of [this.lead, this.top]) { v.amp.connect(this.duck); v.amp.connect(echo); }
   }
-  tone(v, f, t, len, vol, keep = .6) { if (t === undefined) return; for (const { o, mul } of v.os) o.frequency.setValueAtTime(f * mul, t); const g = v.amp.gain; g.setTargetAtTime(vol, t, .003); g.setTargetAtTime(vol * keep, t + .03, .06); g.setTargetAtTime(0, t + len - .02, .008); }
+  learn(s) { this.song = s; [this.lines, this.low, this.riff] = [s.tune, s.low, s.riff].map(l => l?.map(line)); } // also while it plays, for the editor
+  tone(v, f, t, len, vol, keep = .6) { if (t === undefined) return; for (const { o, mul } of v.os) o.frequency.setValueAtTime(f * mul, t); const g = v.amp.gain; g.cancelScheduledValues(t); g.setTargetAtTime(vol, t, .003); g.setTargetAtTime(vol * keep, t + .03, .06); g.setTargetAtTime(0, t + len - .02, .008); }
   hit(name, t, vol) { const b = this.ac.createBufferSource(), g = this.ac.createGain(); b.buffer = this.kit[name]; g.gain.value = vol; b.connect(g).connect(this.drum); b.start(t); }
   // Everything that starts on one sixteenth
   // leaving: the last bar before another song takes over, with a small roll to say so. taking: the first bar after
   play(n, t, leaving, taking) {
-    const s = this.song, i = n % 16, bar = Math.floor(n / 16), six = this.beat / 4, p = part(bar, s.form), x = p.x || s, at = p.x ? x.from + p.bar : bar, has = c => p.who.includes(c), root = x.chords[at % x.chords.length], calm = !has('k'), final = p.bar === p.of - 1, roll = has('r') && final || leaving;
+    const s = this.song, i = n % 16, bar = Math.floor(n / 16), six = this.beat / 4, p = part(bar, s.form), x = p.x || s, at = p.x ? x.from + p.bar : bar, has = c => p.who.includes(c) && !this.off.includes(c), root = x.chords[at % x.chords.length], calm = !p.who.includes('k'), final = p.bar === p.of - 1, roll = has('r') && final || leaving;
     if (s.swing && i % 2) t += six * s.swing;
-    if (i === 0 && p.bar === 0 && (!p.x || has('*') || taking)) this.hit('crash', t, .3);
-    if (has('k') && x.kick[i] === 'x' && !(roll && i >= 12)) { this.hit(s.hard ? 'hard' : 'soft', t, s.hard ? .42 : .6); const g = this.duck.gain; g.setTargetAtTime(s.duck || .28, t, .004); g.setTargetAtTime(1, t + .05, this.beat * .2); }
-    if (has('h') && x.hat[i] === 'o') this.hit('hat', t, .5); if (has('s') && x.shake[i] === 'x') this.hit('shake', t, i % 4 ? .26 : .38); if (has('c') && x.clap[i] === 'x') this.hit('clap', t, .85);
+    if (i === 0 && p.bar === 0 && !s.round && !this.off.includes('r') && (!p.x || has('*') || taking)) this.hit('crash', t, .3);
+    if (has('k') && beat(x.kick, at)[i] === 'x' && !(roll && i >= 12)) { this.hit(s.hard ? 'hard' : 'soft', t, s.hard ? .42 : .6); const g = this.duck.gain; g.setTargetAtTime(s.duck || .28, t, .004); g.setTargetAtTime(1, t + .05, this.beat * .2); }
+    if (has('h') && beat(x.hat, at)[i] === 'o') this.hit('hat', t, .5); if (has('s') && beat(x.shake, at)[i] === 'x') this.hit('shake', t, i % 4 ? .26 : .38); if (has('c') && beat(x.clap, at)[i] === 'x') this.hit('clap', t, .85);
     if (roll && (calm ? i % 2 === 0 || i >= 8 : i >= 8)) this.hit('snare', t, leaving ? .1 + i * .02 : .2 + i * .03);
     if (p.x && i % 4 === 0) { const [a, b] = x.sweep, f = a * (b / a) ** ((p.bar + i / 16) / p.of); this.guitar.f.frequency.setTargetAtTime(f, t, .1); this.bass.f.frequency.setTargetAtTime(f * .3 + s.bass * .6, t, .1); }
     const low = KEYS.indexOf(root) < (p.x ? 6 : 4) ? 2 : 1, bass = x.bass || '0.c.0.c.0.c.0.c.', strum = x.strum || (calm ? 'x...............' : 'x.x.x.x.x.x.x.x.');
-    if (has('b') && bass[i] !== '.') this.tone(this.bass, hz(root, low) * 2 ** (parseInt(bass[i], 16) / 12), t, six * (run(bass, i) * .85), i % 4 ? .44 : .36); // the root on the beat, an octave up between the beats
-    if (has('g') && strum[i] === 'x') { const long = run(strum, i); this.tone(this.guitar, hz(root, low + 1), t, six * (long - .5), (i % 4 ? .24 : .3) * (x.amp || 1), calm || long > 2 ? .8 : .5); }
+    const { low: deep, riff } = this, on = l => l[at % l.length].find(q => q.at === i && q.f), db = deep && has('b') && on(deep), dg = riff && !calm && has('g') && on(riff); // written out: played as it stands. The calm parts still hold the chord
+    if (db) this.tone(this.bass, db.f, t, six * (db.len * .85), i % 4 ? .44 : .36);
+    if (dg) this.tone(this.guitar, dg.f, t, six * (dg.len - .5), (i % 4 ? .24 : .3) * (x.amp || 1), dg.len > 2 ? .8 : .5);
+    if (!deep && has('b') && bass[i] !== '.') this.tone(this.bass, hz(root, low) * 2 ** (parseInt(bass[i], 16) / 12), t, six * (run(bass, i) * .85), i % 4 ? .44 : .36); // the root on the beat, an octave up between the beats
+    if ((!riff || calm) && has('g') && strum[i] === 'x') { const long = run(strum, i); this.tone(this.guitar, hz(root, low + 1), t, six * (long - .5), (i % 4 ? .24 : .3) * (x.amp || 1), calm || long > 2 ? .8 : .5); }
     const loud = has('3') ? 3 : has('2') ? 2 : has('1') ? 1 : 0, sing = s.sing || 1, [thin, full] = s.bright || [2600, 6500], lines = x.lines || this.lines; if (loud) for (const q of lines[at % lines.length]) if (q.at === i && q.f) { this.lead.f.frequency.setTargetAtTime(loud > 1 ? full : thin, t, .01); this.tone(this.lead, q.f, t, q.len * six - .015, (loud > 1 ? .8 : .62) * sing); if (loud > 2) this.tone(this.top, q.f, t, q.len * six - .015, .3 * sing); }
   }
   get bar() { return Math.floor(this.step / 16); }
