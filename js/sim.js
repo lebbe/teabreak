@@ -1,7 +1,7 @@
 // The rules. No drawing, no clock, no chance: the same thumb always gives the same run.
 // The rider moves along the U of the pipe: p is the distance along the snow from the middle, v the speed (right is positive).
 export const DT = 1 / 60, G = 1400, AIR_G = 1000, R = 190, FLAT = 70, VERT = 26, EDGE = FLAT + R * Math.PI / 2 + VERT, LIP = R + VERT, WALL = FLAT + R, METER = 40;
-export const MINUTE = 60, FLIP_WINDOW = .13, POP_WINDOW = .2, PERFECT = .05, GRAB = .45;
+export const MINUTE = 60, FLIP_WINDOW = .13, POP_WINDOW = .2, PERFECT = .05, LATE = .12, GRAB = .45;
 export const STAY = .8, TIRED = 2.6, BLEND = .2; // on the edge: the shortest stay, when he tips over, and the time it takes to get up there and down again
 export const FLIPS = [600, 1500, 3000], SPIN = 300; // points
 export const OUT = 1.5; // how long it takes to throw oneself out from the wall and get back in shape
@@ -54,11 +54,11 @@ function lying(s) {
 export function toEdge(s) { if (s.air || s.p * s.v <= 0) return Infinity; const left = EDGE - Math.abs(s.p); return left / Math.max(1, Math.abs(s.v)); }
 export const reaches = (s, extra = 0) => (Math.abs(s.v) + extra) ** 2 > 2 * G * (LIP - ground(s.p).y);
 
-// A thumb is never quite on time, so to let go a moment after the edge is as good as a moment before it
+// What we see is a little behind, and so is the touch of a phone. Who lets go as he sees the rider at the edge is really late, so there is more room after the edge (LATE) than before it (PERFECT)
 const count = s => { s.stats.perfect++; s.stats.perfectRow = Math.max(s.stats.perfectRow, ++s.perfectRow); };
 function late(s) {
-  const a = s.air; if (!a?.held || a.t > PERFECT * s.pipe.win - DT / 2) return; a.held = false; a.perfect = true; s.popped = true; count(s);
-  a.vz += POP; a.h += POP * a.t; a.top = Math.max(a.top, a.h); a.T += 2 * POP / AIR_G; // the same flight as if he had let go in time
+  const a = s.air; if (!a?.held || a.t > LATE * s.pipe.win - DT / 2) return; a.held = false; a.perfect = true; s.popped = true; count(s);
+  a.vz += POP; a.T = a.t + (a.vz + Math.sqrt(a.vz ** 2 + 2 * AIR_G * a.h)) / AIR_G; // the push comes now, and he flies nearly as long as if he had let go in time
   say(s, 'pop', { q: 1, perfect: true });
 }
 function letGo(s) {
