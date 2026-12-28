@@ -101,5 +101,5 @@ test('the perfect jump: the same time before and after the edge, and less of it 
     assert.ok(good.filter(k => k >= 0).length === n, `${where}: ${good}`); assert.ok(Math.abs(good.filter(k => k < 0).length - n) <= 1, `${where}: ${good}`); assert.equal(good.at(-1) - good[0], good.length - 1);
     assert.ok(Math.abs(at(0).T - at(-1).T) < .03 && Math.abs(at(n - 1).T - at(0).T) < 1e-9, 'just as high'); assert.ok(at(n).T < at(0).T - .1 && at(n).q === 0, 'too late: he flies, but without the extra'); assert.equal(at(1).n, 1);
   }
-  const { edge } = ride('sunny', -1), side = create().dir > 0 ? 'right' : 'left'; assert.deepEqual([ride('sunny', edge + 2, 'up').flip, ride('sunny', edge + 2, 'up').perfect], ['up', true]); assert.equal(ride('sunny', edge + 2, side).hang, true); assert.equal(ride('sunny', edge + 2, side).perfect, true);
+  const { edge } = ride('sunny', -1), side = create().dir > 0 ? 'right' : 'left'; assert.deepEqual([ride('sunny', edge + 2, 'up').flip, ride('sunny', edge + 2, 'up').perfect], ['up', true]); for (const k of [-3, -1, 0, 1, 2]) { const r = ride('sunny', edge + 1 + k, side); assert.equal(r.hang, true); assert.ok(!r.perfect && r.n === 0, 'to stay on the edge is no jump'); }
 });
