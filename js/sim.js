@@ -54,14 +54,21 @@ function lying(s) {
 export function toEdge(s) { if (s.air || s.p * s.v <= 0) return Infinity; const left = EDGE - Math.abs(s.p); return left / Math.max(1, Math.abs(s.v)); }
 export const reaches = (s, extra = 0) => (Math.abs(s.v) + extra) ** 2 > 2 * G * (LIP - ground(s.p).y);
 
+// A thumb is never quite on time, so to let go a moment after the edge is as good as a moment before it
+const count = s => { s.stats.perfect++; s.stats.perfectRow = Math.max(s.stats.perfectRow, ++s.perfectRow); };
+function late(s) {
+  const up = s.air || s.hang; if (!up?.held || up.t > PERFECT * s.pipe.win - DT / 2) return; up.held = false; up.perfect = true; s.popped = true; count(s);
+  if (s.air) { up.vz += POP; up.h += POP * up.t; up.top = Math.max(up.top, up.h); up.T += 2 * POP / AIR_G; } // the same flight as if he had let go in time
+  say(s, 'pop', { q: 1 });
+}
 function letGo(s) {
-  if (s.hang) return; const w = s.pipe.win, t = toEdge(s), arm = s.arm, wall = arm?.dir === 'wall'; s.arm = null; s.rise = 1;
+  late(s); if (s.hang) return; const w = s.pipe.win, t = toEdge(s), arm = s.arm, wall = arm?.dir === 'wall'; s.arm = null; s.rise = 1;
   if (s.air) { if (arm) startFlip(s, arm); else if (s.air.spin) s.air.spin.on = false; return; }
   if (wall && (t > FLIP_WINDOW * w || !reaches(s, POP))) { say(s, 'stand'); return; } // no harm in not getting up there
   if (arm && t > FLIP_WINDOW * w) return fall(s, s.p * s.v > 0 && !reaches(s, POP) ? 'slow' : 'early');
   if (t > POP_WINDOW * w || s.popped) { say(s, 'stand'); return; }
   const q = t <= PERFECT * w ? 1 : 1 - (t / w - PERFECT) / (POP_WINDOW - PERFECT) * .8; if (arm && !wall && !reaches(s, POP * q)) return fall(s, 'slow');
-  s.popped = true; s.v += Math.sign(s.v) * POP * q; s.flipNext = arm; if (q === 1) { s.stats.perfect++; s.perfect = true; s.stats.perfectRow = Math.max(s.stats.perfectRow, ++s.perfectRow); } else s.perfectRow = 0; say(s, 'pop', { q });
+  s.popped = true; s.v += Math.sign(s.v) * POP * q; s.flipNext = arm; if (q === 1) { s.perfect = true; count(s); } else s.perfectRow = 0; say(s, 'pop', { q });
 }
 const flipRate = (s, n) => 360 / (s.me.flipT * [1, .8, .72][n - 1]);
 function startFlip(s, { dir }) { if (dir === 'out') { s.air.out = { id: s.me.out, done: 0, goal: OUT }; say(s, 'flip'); return; } s.air.flip = { dir, n: 1, done: 0, goal: 360, rate: flipRate(s, 1) }; say(s, 'flip'); }
@@ -159,8 +166,8 @@ export function step(s, input) {
     s.v += (s.held ? s.dir * PUSH * s.me.push * s.pipe.push : -Math.sign(s.v) * Math.min(Math.abs(s.v), 28)) * DT; s.v -= s.v * Math.abs(s.v) * DRAG * DT; s.p += s.v * DT; s.face += (s.dir - s.face) * .15;
     if (Math.abs(s.p) >= EDGE && s.p * s.v > 0) {
       const side = Math.sign(s.p), vz = Math.abs(s.v); s.p = side * EDGE;
-      if ((s.flipNext || s.arm)?.dir === 'wall') { s.hang = { id: s.me.wall, side, vz, t: 0, end: null, perfect: s.perfect }; s.v = 0; s.perfect = false; s.flipNext = s.arm = null; s.spinNext = 0; say(s, 'hang'); return s; }
-      s.air = { side, h: 0, vz, t: 0, T: 2 * vz / AIR_G, top: 0, did: [], out: null, wait: null, flip: null, spin: null, grab: null, next: null, perfect: s.perfect }; s.perfect = false; say(s, 'launch', { vz });
+      if ((s.flipNext || s.arm)?.dir === 'wall') { s.hang = { id: s.me.wall, side, vz, t: 0, end: null, perfect: s.perfect, held: s.held && !s.popped }; s.v = 0; s.perfect = false; s.flipNext = s.arm = null; s.spinNext = 0; say(s, 'hang'); return s; }
+      s.air = { side, h: 0, vz, t: 0, T: 2 * vz / AIR_G, top: 0, did: [], out: null, wait: null, flip: null, spin: null, grab: null, next: null, perfect: s.perfect, held: s.held && !s.popped }; s.perfect = false; say(s, 'launch', { vz });
       s.still = 0; s.swiped = false; const flip = s.flipNext || s.arm; s.flipNext = s.arm = null; if (flip) startFlip(s, flip); // held over the edge: he flips, but without the extra height
       if (s.spinNext) { const w = s.spinNext > 0 ? 'right' : 'left'; s.spinNext = 0; swipe(s, w); }
     }
