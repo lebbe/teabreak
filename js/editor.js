@@ -20,14 +20,14 @@ let id = 'sunny'; const books = new Map(), book = () => { if (!books.has(id)) bo
 let gone; function toast(text) { $('toast').textContent = text; $('toast').classList.add('show'); clearTimeout(gone); gone = setTimeout(() => $('toast').classList.remove('show'), 2400); }
 // at: the piece in the piano roll, the instrument it is heard on, and the block it was opened from, if any
 const app = {
-  score: null, view: 'song', at: { clip: '', inst: 'lead', block: null, band: false }, toast, hint: t => { $('hint').textContent = t; }, color: c => COLORS[(parseInt(c.slice(1)) || 0) % COLORS.length],
+  score: null, view: 'song', at: { clip: '', inst: 'lead', block: null }, toast, hint: t => { $('hint').textContent = t; }, color: c => COLORS[(parseInt(c.slice(1)) || 0) % COLORS.length],
   snap: () => ({ score: app.score, view: app.view, at: app.at }), base: () => host() ? host().at * BAR : 0, openPiece,
   // Every change ends here. before: how it was before a drag. as: changes of the same kind right after each other are undone together
   commit(next, { before = app.snap(), as = '' } = {}) { const now = performance.now(), b = book(); if (!(as && as === tag && now - tagAt < 700 && b.back.length)) { b.back.push(before); if (b.back.length > 300) b.back.shift(); } tag = as; tagAt = now; b.on = []; app.score = next; after(); }
 };
-let tag = '', tagAt = 0;
+let tag = '', tagAt = 0, band = memory().band === true; // band: whether a piece is heard with the whole band. Off until it is chosen, and then the same for every piece
 // The block the open piece plays in, when it is heard with the whole band
-const host = () => app.at.band && app.at.block && app.score.blocks.find(b => b.clip === app.at.clip && b.track === app.at.block.track && b.at === app.at.block.at) || null;
+const host = () => band && app.at.block && app.at.inst === app.at.block.track && app.score.blocks.find(b => b.clip === app.at.clip && b.track === app.at.block.track && b.at === app.at.block.at) || null;
 app.player = new Player(() => {
   if (app.view === 'song') { const l = song.loop; return { song: app.score, loop: l && l[0] < total(app.score) ? [l[0] * BAR, Math.min(l[1], total(app.score)) * BAR] : null, off: song.off }; }
   const h = host(), o = app.base(), [a, b] = piece.loop, limit = o + S.size(app.score.clips[app.at.clip]); return { song: h ? app.score : { ...app.score, back: 0, blocks: [S.block(app.at.inst, app.at.clip, 0)] }, loop: [o + a, o + b], limit, off: h ? song.off : new Set() };
@@ -38,15 +38,15 @@ function travel(from, to) { if (busy()) return; const b = book(), s = b[from].po
 const undo = () => travel('back', 'on'), redo = () => travel('on', 'back');
 
 function frame() {
-  if (!app.score.clips[app.at.clip]) app.at = { clip: Object.keys(app.score.clips)[0] || '', inst: 'lead', block: null, band: false }; if (!app.at.clip) app.view = 'song'; const c = app.score.clips[app.at.clip], p = app.view === 'piece'; document.body.classList.toggle('in-song', !p); document.body.classList.toggle('in-piece', p); if (!p) document.body.classList.remove('drums', 'drawing');
+  if (!app.score.clips[app.at.clip]) app.at = { clip: Object.keys(app.score.clips)[0] || '', inst: 'lead', block: null }; if (!app.at.clip) app.view = 'song'; const c = app.score.clips[app.at.clip], p = app.view === 'piece'; document.body.classList.toggle('in-song', !p); document.body.classList.toggle('in-piece', p); if (!p) document.body.classList.remove('drums', 'drawing');
   $('t-song').setAttribute('aria-pressed', !p); $('t-piece').setAttribute('aria-pressed', p); $('t-piece').disabled = !c; $('t-piece').textContent = c ? c.name : 'Piece'; $('t-piece').style.setProperty('--col', c ? app.color(app.at.clip) : '#fff');
   if (p) { const drums = !!c.drums; if ((kind(app.at.inst) === 'drums') !== drums) app.at = { ...app.at, inst: drums ? 'drums' : 'lead' }; $('inst').innerHTML = (drums ? ['drums', 'more'] : ['lead', 'soft', 'top', 'guitar', 'bass']).map(t => `<option value="${t}"${t === app.at.inst ? ' selected' : ''}>${{ lead: 'Lead', soft: 'Soft lead', top: 'High lead', guitar: 'Guitar', bass: 'Bass', drums: 'Drums', more: 'Drums 2' }[t]}</option>`).join(''); $('band').disabled = !app.at.block; $('band').classList.toggle('on', !!host()); $('band').setAttribute('aria-pressed', !!host()); }
   now().frame(); buttons();
 }
 function buttons() { $('undo').disabled = !book().back.length; $('redo').disabled = !book().on.length; $('play').innerHTML = app.player.on ? '<svg viewBox="0 0 24 24"><path d="M6 6H18V18H6Z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4L20 12L7 20Z"/></svg>'; $('play').setAttribute('aria-label', app.player.on ? 'Stop' : 'Play'); }
 function show(view) { if (busy() || view === 'piece' && !app.at.clip) return; song.shut(); app.player.stop(); app.view = view; frame(); wheel(); }
-function openPiece(clip, block = null) { song.shut(); app.player.stop(); block ||= app.score.blocks.find(b => b.clip === clip) || null; app.at = { clip, block, inst: block?.track || (app.score.clips[clip].drums ? 'drums' : 'lead'), band: !!block }; app.view = 'piece'; piece.open(); frame(); wheel(); }
-function openSong(which) { app.player.stop(); id = find(which) ? which : 'sunny'; app.score = find(id); app.view = 'song'; app.at = { clip: '', inst: 'lead', block: null, band: false }; tag = ''; song.open(); piece.open(); keep(m => { m.open = id; }); list(); frame(); app.player.fresh(); }
+function openPiece(clip, block = null) { song.shut(); app.player.stop(); block ||= app.score.blocks.find(b => b.clip === clip) || null; app.at = { clip, block, inst: block?.track || (app.score.clips[clip].drums ? 'drums' : 'lead') }; app.view = 'piece'; piece.open(); frame(); wheel(); }
+function openSong(which) { app.player.stop(); id = find(which) ? which : 'sunny'; app.score = find(id); app.view = 'song'; app.at = { clip: '', inst: 'lead', block: null }; tag = ''; song.open(); piece.open(); keep(m => { m.open = id; }); list(); frame(); app.player.fresh(); }
 function addSong(s) { const have = memory().songs; let n = 1; while (Object.hasOwn(have, `song${n}`)) n++; keep(m => { m.songs[`song${n}`] = pack(s); }); books.delete(`song${n}`); openSong(`song${n}`); }
 const names = () => { const m = memory().songs; return Object.keys(m).filter(k => !Object.hasOwn(SONGS, k)).map(k => [k, load(m[k])?.name]).filter(e => e[1] !== undefined); };
 function list() { const mine = names(), o = (v, t) => `<option value="${esc(v)}"${v === id ? ' selected' : ''}>${esc(t)}</option>`; $('songs').innerHTML = `<optgroup label="In the game">${Object.keys(SONGS).map(k => o(k, TITLES[k])).join('')}</optgroup>${mine.length ? `<optgroup label="Yours">${mine.map(e => o(...e)).join('')}</optgroup>` : ''}<option value="+">+ New song</option><option value="<">Open a file…</option>`; $('songs').value = id; }
@@ -60,8 +60,8 @@ function turn() { turning = false; const p = app.player; if (!p.on) { song.turn(
 // ---- buttons ----
 const on = (el, f) => { $(el).onclick = f; };
 on('play', () => play()); on('undo', undo); on('redo', redo); on('t-song', () => show('song')); on('t-piece', () => show('piece')); on('copy', () => now().act.double()); on('bin', () => now().act.bin()); on('plus', () => now().zoom(1.4)); on('minus', () => now().zoom(1 / 1.4)); on('help', help); on('out', exportIt); on('setup', setup); on('about-piece', aboutPiece); on('draw', () => piece.act.draw()); on('edit', () => song.pop()); on('open', () => song.act.open());
-on('band', () => { app.at = { ...app.at, band: !app.at.band, inst: app.at.block.track }; const was = app.player.on; app.player.stop(); frame(); if (was) play(); });
-$('inst').onchange = e => { app.at = { ...app.at, inst: e.target.value, band: app.at.band && app.at.block?.track === e.target.value }; e.target.blur(); const was = app.player.on; app.player.stop(); frame(); if (was) play(); };
+on('band', () => { band = !host(); keep(m => { m.band = band; }); app.at = { ...app.at, inst: app.at.block.track }; const was = app.player.on; app.player.stop(); frame(); if (was) play(); });
+$('inst').onchange = e => { app.at = { ...app.at, inst: e.target.value }; e.target.blur(); const was = app.player.on; app.player.stop(); frame(); if (was) play(); };
 for (const [b, drums] of [['add', false], ['add-drums', true]]) on(b, () => { const c = S.newId(app.score); app.commit({ ...app.score, clips: { ...app.score.clips, [c]: S.empty(app.score, 8, drums) } }); openPiece(c); });
 $('songs').onchange = e => { const v = e.target.value; e.target.blur(); if (v === '<') { $('songs').value = id; $('file').click(); } else if (v === '+') { const have = new Set(names().map(q => q[1])); let n = 1; while (have.has(`Song ${n}`)) n++; addSong(S.fresh(`Song ${n}`)); toast('Bass, guitar and drums are ready. Open Melody and fill it!'); } else openSong(v); };
 document.addEventListener('click', e => { if (e.detail) e.target.closest?.('button')?.blur(); }); // otherwise the space bar would press the last button once more
