@@ -30,10 +30,13 @@ npm test
 | `js/figure.js`, `js/art.js` | The riders, drawn in code |
 | `js/cover.js` | The picture on the title screen: the pipe from morning to night, riders from both sides, and one who sprays the camera with snow |
 | `js/manual.js`, `js/signs.js` | The trick manual, and the signs for when and which way to swipe |
-| `js/music.js` | One song for each pipe and a theme for the menus, all in one tempo and on one count: a new song waits for the phrase to end |
-| `editor.html`, `js/editor.js` | The song editor: screen, mouse, touch and keys |
-| `js/song.js` | What the editor does to notes, and how a song is opened and written out |
-| `js/player.js` | Plays the song in the editor with the band from the game |
+| `songs/` | The songs: one file for each pipe and one for the menus, all in one tempo. Made with the song editor |
+| `js/score.js` | What a song is: pieces of music, and blocks that say which instrument plays them and when |
+| `js/music.js` | The band that plays the songs. They share one count: a new song waits for the phrase to end |
+| `editor.html`, `js/editor.js` | The song editor: memory, undo, files and keys |
+| `js/arrange.js`, `js/roll.js` | Its two windows: the song with its tracks, and the piano roll for one piece |
+| `js/song.js`, `js/player.js` | What the editor does to notes and blocks, and how it plays them |
+| `js/hands.js`, `js/old.js` | Dragging and keys for both windows, and songs from the first editor |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
@@ -42,7 +45,11 @@ Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).
 
 ## The song editor
 
-**https://lebbe.github.io/teabreak/editor.html** is a piano roll for the four songs of the pipes, and for new ones. Mouse and keys work as in Ableton Live, and `?` shows them all. Changes are kept in the browser. **Export** gives the song as code, to put in `SONGS` in `js/music.js`, or as a MIDI file. The menu theme is not in the editor.
+**https://lebbe.github.io/teabreak/editor.html** can change every song in the game, the menu song too, and make new ones. Mouse and keys work as in Ableton Live, and `?` shows them all. Changes are kept in the browser.
+
+- **Pieces** are made in a piano roll, and are 1 to 32 bars long.
+- **The song** is made of blocks that play the pieces. The track decides the instrument, so a guitar piece on the bass track is played by the bass. Each block can be moved up or down in half notes, made louder or softer, and have its start or end muted.
+- **Export** saves the whole song as one file. Put it in `songs/` under the same name as the old one, and the game plays it. The editor can open the file again. The pieces can also be saved as MIDI files.
 
 ## Testing
 

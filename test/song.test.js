@@ -1,41 +1,40 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
-import { SONGS, Band, line } from '../js/music.js'; import * as S from '../js/song.js';
-const n = (at, len, p) => ({ at, len, p }), song = lead => ({ ...S.blank('x'), lead }), show = l => l.map(q => `${q.at}+${q.len}:${q.p}`).join(' ');
+import test from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { load, pack, write, read, compile, total, kind } from '../js/score.js'; import { SONGS } from '../js/music.js'; import * as S from '../js/song.js'; import { whole, renew } from '../js/old.js';
+const n = (at, len, p) => ({ at, len, p }), clip = notes => ({ name: 'x', bars: 8, chords: Array(8).fill('D'), notes }), show = l => l.map(q => `${q.at}+${q.len}:${q.p}`).join(' '), row = l => [...l].sort((a, b) => a.at - b.at || (a.skip || 0) - (b.skip || 0)).map(b => `${b.track} ${b.clip || ''}@${b.at}${b.skip ? ` skip${b.skip}` : ''}${b.cut ? ` cut${b.cut}` : ''}${b.bars ? ` ${b.bars}bars ${b.from}-${b.to}` : ''}`);
+const ok = s => { assert.ok(load(JSON.parse(JSON.stringify(pack(s))))); for (const t of new Set(s.blocks.map(b => b.track))) { let to = 0; for (const h of s.blocks.filter(b => b.track === t).map(b => S.heard(s, b)).sort((a, b) => a.from - b.from)) { assert.ok(h.from >= to, `${t} plays two blocks at once`); assert.ok(h.to > h.from); to = h.to; } } };
 
-test('every song in the game can be opened and written out again without a change', () => {
-  for (const [id, s] of Object.entries(SONGS)) { const o = S.open(s, id); assert.ok(S.whole(o), id); assert.deepEqual(S.toSong(o), s); const back = new Function(`return {${S.code(o, id)}}`)(); assert.deepEqual(back[id], s); }
-  assert.deepEqual(Object.values(SONGS).map(s => S.KEYS[S.open(s).key]), ['D', 'G', 'A', 'E']); assert.ok(S.whole(S.blank('new')));
-});
-test('bass, guitar and drums of its own, and notes across the bar, survive the trip', () => {
-  let s = { ...S.blank('x'), lead: [n(12, 8, 74), n(24, 40, 76), n(70, 2, 78)] }; s = { ...s, low: S.move('low', s, [s.low[3]], 0, 2).notes, riff: S.stretch('riff', s, [s.riff[0]], 6).notes, drums: S.add('drums', s, n(3, 1, 0)).notes };
-  const out = S.toSong(s); assert.equal(out.tune[0], 'r.12 D5.8'); assert.equal(out.tune[1], 'r.4 r.4 E5.40'); assert.equal(out.tune[2], 'r.16'); assert.equal(out.kick.length, 8); assert.equal(typeof out.hat, 'string');
-  const back = S.open(out, 'x'); for (const t of Object.keys(S.TRACKS)) assert.equal(show(back[t]), show(s[t]), t);
+test('every song survives the trip to a file and back, and no track plays two blocks at once', () => { for (const s of [...Object.values(SONGS), S.fresh('x')]) { ok(s); assert.deepEqual(read(write(s)), load(pack(s))); assert.deepEqual(compile(read(write(s))).steps, compile(s).steps); } });
+test('a file that is not a song is refused, and never run', () => {
+  const good = () => JSON.parse(JSON.stringify(pack(S.fresh('x')))), bad = f => { const o = good(); f(o); assert.equal(load(o), null, f.toString()); }; assert.ok(load(good()));
+  for (const t of ['', 'null', '{}', 'export default alert(1)', '[1]']) assert.equal(read(t), null); bad(o => { o.v = 2; }); bad(o => { o.clips.p1.notes = [[127, 2, 70]]; }); bad(o => { o.clips.p1.notes = [[0, 1, 5]]; }); bad(o => { o.clips['"><b>'] = o.clips.p1; }); bad(o => { o.blocks[0].clip = 'constructor'; }); bad(o => { o.blocks[0].track = 'toString'; }); bad(o => { o.blocks[0].clip = 'p4'; }); bad(o => { o.blocks[0].skip = 128; }); bad(o => { o.blocks[0].at = -1; }); bad(o => { o.clips.p1.bars = 5; }); bad(o => { o.blocks.push({ track: 'filter', at: 0, bars: 4, from: 0, to: 100 }); });
 });
 test('one note at a time: what is put down wins, as in Live', () => {
-  const s = song([n(0, 8, 70), n(8, 4, 72), n(12, 4, 74)]);
-  assert.equal(show(S.add('lead', s, n(4, 2, 80)).notes), '0+4:70 4+2:80 8+4:72 12+4:74'); assert.equal(show(S.add('lead', s, n(6, 4, 80)).notes), '0+6:70 6+4:80 12+4:74');
-  assert.equal(show(S.stretch('lead', s, [s.lead[0]], 5).notes), '0+13:70'); assert.equal(show(S.stretch('lead', s, s.lead, 2).notes), '0+8:70 8+4:72 12+6:74', 'together they do not eat each other');
-  assert.equal(show(S.stretch('lead', s, [s.lead[1]], -20).notes), '0+8:70 8+1:72 12+4:74'); assert.equal(show(S.stretch('lead', s, [s.lead[1]], -3, true).notes), '0+5:70 5+7:72 12+4:74');
-  assert.equal(S.add('drums', s, n(0, 1, 0)).notes.length, s.drums.length, 'a hit on a hit is one hit');
+  const c = clip([n(0, 8, 70), n(8, 4, 72), n(12, 4, 74)]); assert.equal(show(S.add(c, n(4, 2, 80)).notes), '0+4:70 4+2:80 8+4:72 12+4:74'); assert.equal(show(S.add(c, n(6, 4, 80)).notes), '0+6:70 6+4:80 12+4:74');
+  assert.equal(show(S.stretch(c, [c.notes[0]], 5).notes), '0+13:70'); assert.equal(show(S.stretch(c, c.notes, 2).notes), '0+8:70 8+4:72 12+6:74', 'together they do not eat each other'); assert.equal(show(S.stretch(c, [c.notes[1]], -20).notes), '0+8:70 8+1:72 12+4:74'); assert.equal(show(S.stretch(c, [c.notes[1]], -3, true).notes), '0+5:70 5+7:72 12+4:74');
 });
-test('a group keeps its shape at the edges, and a copy leaves the first one', () => {
-  const s = song([n(2, 2, 88), n(6, 2, 80)]); assert.equal(show(S.move('lead', s, s.lead, -9, 9).notes), '0+2:90 4+2:82'); assert.equal(show(S.move('lead', s, s.lead, 999, 0).notes), '122+2:88 126+2:80');
-  assert.equal(show(S.move('lead', s, [s.lead[0]], 8, 0, true).notes), '2+2:88 6+2:80 10+2:88');
+test('a group keeps its shape at the edges, and a copy leaves the first one', () => { const c = clip([n(2, 2, 94), n(6, 2, 86)]); assert.equal(show(S.move(c, c.notes, -9, 9).notes), '0+2:96 4+2:88'); assert.equal(show(S.move(c, c.notes, 999, 0).notes), '122+2:94 126+2:86'); assert.equal(show(S.move(c, [c.notes[0]], 8, 0, true).notes), '2+2:94 6+2:86 10+2:94'); });
+test('paste, chop, quantize, louder', () => {
+  const c = clip([n(0, 6, 70), n(8, 4, 72), n(18, 2, 80), n(30, 4, 81)]), got = S.pick(c, c.notes.slice(0, 2)); assert.equal(got.long, 16); assert.equal(show(S.paste(c, got, 16).notes), '0+6:70 8+4:72 16+6:70 24+4:72'); assert.equal(S.paste(c, got, 128), null); assert.equal(S.paste({ ...c, drums: true }, got, 0), null);
+  assert.equal(show(S.chop(c, [c.notes[3]], 4).sel), '30+2:81 32+2:81'); assert.equal(show(S.quantize(c, [c.notes[2]], 4).sel), '20+2:80'); const a = S.louder(c, [c.notes[0]], -.1); assert.equal(a.notes[0].v, .9); assert.ok(!('v' in S.louder({ ...c, notes: a.notes }, a.sel, .1).notes[0]));
 });
-test('paste: whole bars for long groups, a clean landing, and octaves between instruments', () => {
-  const s = song([n(0, 6, 70), n(8, 4, 72), n(18, 2, 80), n(30, 4, 81)]), clip = S.pick('lead', s.lead.slice(0, 2)); assert.equal(clip.long, 16); assert.equal(S.pick('lead', [n(0, 3, 70), n(3, 3, 71)]).long, 6);
-  assert.equal(show(S.paste('lead', s, clip, 16).notes), '0+6:70 8+4:72 16+6:70 24+4:72'); assert.equal(S.paste('lead', s, clip, 128), null); assert.equal(S.paste('drums', s, clip, 0), null);
-  assert.deepEqual(S.paste('low', s, clip, 0).sel.map(q => q.p), [46, 48]);
+test('a chord takes a bass along, and leaves a melody', () => { const s = S.fresh('x'), a = S.chord(s.clips.p2, 1, 'E'); assert.deepEqual([...new Set(a.notes.filter(q => q.at >= 16 && q.at < 32).map(q => q.p % 12))], [4]); const c = clip([n(0, 4, 74), n(4, 4, 76)]); assert.deepEqual(S.chord(c, 0, 'G').notes, c.notes); });
+test('a block that is put on another mutes what it covers, and loses nothing', () => {
+  let s = S.fresh('x'); s = { ...s, blocks: [S.block('bass', 'p1', 0)] }; const put = at => S.place(s, s.blocks, [S.block('bass', 'p2', at)]); assert.deepEqual(row(put(2).blocks), ['bass p1@0 cut96', 'bass p1@0 skip96', 'bass p2@2']); assert.deepEqual(row(put(0).blocks), ['bass p2@0', 'bass p1@0 skip64']); assert.deepEqual(row(put(6).blocks), ['bass p1@0 cut32', 'bass p2@6']); assert.deepEqual(row(S.place(s, [S.block('bass', 'p2', 1)], [s.blocks[0]]).blocks), ['bass p1@0']);
+  const f = { track: 'filter', at: 0, bars: 8, from: 1000, to: 4000 }; assert.deepEqual(row(S.place(s, [f], [{ ...f, at: 2, bars: 2 }]).blocks), ['filter @0 2bars 1000-1414', 'filter @2 2bars 1000-4000', 'filter @4 4bars 2000-4000']);
 });
-test('a new chord takes bass and guitar along, and back again is as before', () => { const s = S.blank('x'), a = S.chord(s, 1, 'F#'); assert.equal(a.low[8].p % 12, 6); assert.ok(!S.toSong(a).low, 'still the plain bass'); assert.deepEqual(S.toSong(S.chord(a, 1, 'A')), S.toSong(s)); for (const k of S.KEYS) assert.ok(S.whole(S.chord(s, 0, k)), k); });
-test('longer, shorter, chopped and tidied', () => {
-  const s = song([n(1, 3, 70), n(60, 8, 72)]); assert.equal(show(S.resize(s, 4).lead), '1+3:70 60+4:72'); assert.equal(S.resize(s, 16).lead.length, 4); assert.ok(S.whole(S.resize(s, 16)));
-  assert.equal(show(S.chop('lead', s, [s.lead[1]], 4).sel), '60+4:72 64+4:72'); assert.equal(show(S.quantize('lead', s, [s.lead[0]], 4).sel), '0+3:70');
+test('blocks change instrument within their kind, move, and keep their shape', () => {
+  const s = S.fresh('x'), [lead] = s.blocks, drum = s.blocks.find(b => b.track === 'drums'); assert.equal(S.shift(s, [lead], 0, S.lanesBetween('lead', 'bass')).sel[0].track, 'bass'); assert.equal(S.shift(s, [drum], 0, 1).sel[0].track, 'more'); assert.equal(S.shift(s, [lead, drum], 0, 2).sel[0].track, 'lead'); assert.equal(S.lanesBetween('drums', 'bass'), 0); assert.equal(S.shift(s, [lead], -5).sel[0].at, 0); ok({ ...s, ...S.shift(s, [lead], 2, 3), sel: undefined });
+  assert.equal(S.raise(s, [lead, drum], 12).sel.map(b => b.up).join(), '12,0'); assert.equal(S.mute(s, [lead], 'skip', 999).sel[0].skip, 127); assert.equal(S.trim(s, [lead], -16).sel[0].cut, 16); assert.equal(S.trim(s, [lead], 16, true).sel[0].skip, 16);
 });
-test('something else in the memory is not a song', () => { for (const x of [null, {}, { ...S.blank('x'), bars: 5 }, song([n(127, 4, 70)]), song([n(0, 4, 7)]), song('no')]) assert.ok(!S.whole(x)); });
-test('the MIDI file has five whole tracks', () => { const b = S.midiFile(S.open(SONGS.ice), 142), v = new DataView(b.buffer); let at = 14, k = 0; while (at < b.length) { assert.equal(String.fromCharCode(...b.slice(at, at + 4)), 'MTrk'); at += 8 + v.getUint32(at + 4); assert.deepEqual([...b.slice(at - 3, at)], [255, 47, 0]); k++; } assert.equal(at, b.length); assert.equal(k, 5); });
-test('the engine plays what is written: also bass, guitar and drums of its own', () => {
-  const s = S.toSong({ ...song([n(12, 8, 74)]), low: [n(3, 5, 40)], riff: [n(1, 2, 50)], drums: [n(16, 1, 0)] }), got = [], b = Object.create(Band.prototype); b.off = ''; b.learn({ ...s, round: true, form: [[8, 'kbghcs2']] });
-  Object.assign(b, { beat: 1, duck: { gain: { setTargetAtTime() {} } }, bass: 'bass', guitar: 'guitar', lead: { f: { frequency: { setTargetAtTime() {} } } }, hit: name => got.push([i, name]), tone: v => got.push([i, v.f ? 'lead' : v]) }); let i = 0; for (; i < 128; i++) b.play(i, i);
-  assert.deepEqual(got, [[1, 'guitar'], [3, 'bass'], [12, 'lead'], [16, 'soft']]); b.off = 'k'; got.length = 0; i = 16; b.play(16, 0); assert.deepEqual(got, []); assert.equal(line(s.tune[1])[0].name, 'r');
+test('a piece of its own, a longer piece, a shorter one, one that is gone', () => {
+  const s = S.fresh('x'), b = s.blocks.filter(q => q.clip === 'p2'), got = S.own(s, [b[1]]); assert.notEqual(got.sel[0].clip, 'p2'); assert.equal(got.song.clips[got.sel[0].clip].name, 'Bass 2'); ok(got.song); for (const bars of [1, 2, 8, 32]) ok(S.changeClip(s, 'p2', S.resize(s.clips.p2, bars))); ok(S.forget(s, 'p2')); assert.equal(total(S.forget(s, 'p2')), 8);
+});
+test('the band hears a block as it was set: instrument, height, what is muted, loudness', () => {
+  let s = S.fresh('x'); s = { ...s, clips: { ...s.clips, p1: { ...s.clips.p1, notes: [n(0, 4, 60), n(16, 20, 62), n(40, 2, 64)] } }, blocks: [{ ...S.block('bass', 'p1', 1), up: 12, skip: 4, cut: 128 - 32, vol: .5 }] }; const m = compile(s); assert.equal(m.bars, 9); const all = m.steps.flatMap((e, i) => e.tones.map(t => [i, t])); assert.deepEqual(all, [[32, { track: 'bass', p: 74, len: 16, v: .5 }]]);
+  assert.equal(compile({ ...s, back: 3 }).wrap(144), 48); assert.equal(compile({ ...s, back: 99 }).wrap(144), 128);
+});
+test('songs from the first editor come along', () => { const s = { name: 'My own', bars: 8, chords: ['D', 'A', 'B', 'G', 'D', 'A', 'B', 'E'], key: 2, wave: 'square', hard: 1, lead: [n(0, 3, 74), n(60, 9, 76)], low: [n(0, 4, 38)], riff: [], drums: [n(0, 1, 0), n(60, 1, 0)] }; assert.ok(whole(s)); const r = renew(s); ok(r); assert.equal(total(r), 44); assert.equal(r.sound.wave, 'square'); for (const x of [null, {}, { ...s, bars: 5 }, { ...s, lead: 'no' }]) assert.ok(!whole(x)); });
+test('MIDI files, and all of them in one zip', () => {
+  for (const c of Object.values(SONGS.menu.clips)) { const b = S.midiFile(c, 142), v = new DataView(b.buffer); assert.equal(22 + v.getUint32(18), b.length); assert.deepEqual([...b.slice(-3)], [255, 47, 0]); }
+  const dir = mkdtempSync(join(tmpdir(), 'tea')); try { writeFileSync(join(dir, 'a.zip'), S.zip([{ name: 'Æ.mid', data: S.midiFile(SONGS.ice.clips.p1, 142) }, { name: 'b.mid', data: Uint8Array.of(1, 2, 3) }])); let out; try { out = execFileSync('unzip', ['-t', join(dir, 'a.zip')]).toString(); } catch (e) { if (e.code === 'ENOENT') return; throw e; } assert.match(out, /No errors/); } finally { rmSync(dir, { recursive: true }); }
 });
