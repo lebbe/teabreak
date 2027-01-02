@@ -5,6 +5,7 @@ import { LOOKS, OUTFITS, dress, svg, POSES } from './figure.js';
 import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward, next, tidy, WHERE, ORDER } from './unlocks.js';
 import { STAR, POWER, road, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
 import { load, save, RULES } from './store.js';
+import { arrive, leave as moveOut } from './move.js';
 import { picture, show, share, holdTip, text, fonts } from './share.js';
 import { arrow, moment, hold } from './signs.js';
 import { manual, picture as still1, play as move } from './manual.js';
@@ -15,7 +16,7 @@ import { School, LESSONS, NAMES } from './school.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), cv = $('view'), ctx = cv.getContext('2d'), num = v => Math.floor(v).toLocaleString('en-US');
 const WIDE = 625, SWIPE = 14, QUICK = 130; // world units across the screen; how far the thumb goes, within how many ms, before it is a swipe
-const store = load(), wipe = () => { for (const id of Object.keys(store)) if (id !== 'muted' && id !== 'rules') delete store[id]; store.done = tidy(null); }; // a clean sheet: only the sound setting stays
+const store = arrive(load(), save), wipe = () => { for (const id of Object.keys(store)) if (id !== 'muted' && id !== 'rules') delete store[id]; store.done = tidy(null); }; // a clean sheet: only the sound setting stays
  if (store.rules !== RULES) { store.bests = {}; store.rules = RULES; } if (store.done?.v !== 5) wipe(); store.done = tidy(store.done); if (!store.bests || typeof store.bests !== 'object') store.bests = {}; store.best = +store.best || 0; store.tries = +store.tries || 0;
 if (!LOOKS[store.who] || !riderOpen(store.done, store.who)) store.who = 'billie';
 // each rider has a pipe and clothes of his own
@@ -228,7 +229,7 @@ $('ready').onclick = () => { if (history.state?.layer === 'sheet') history.back(
 $('body').onclick = e => e.target.closest('#learn3') ? learn() : travel(e, () => sheet(open));
 $('clothes').onclick = $('clothes2').onclick = () => sheet('clothes'); for (const b of document.querySelectorAll('.home')) { b.innerHTML = HOUSE; b.onclick = () => { if (state !== 'end' || !early()) home(); }; } $('tricks').onclick = $('tricks2').onclick = $('tricks3').onclick = () => sheet('tricks');
 let sure = -1e9; // when it was tapped the first time
-$('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); save(store); location.reload(); };
+$('reset').onclick = () => { if (performance.now() - sure > 4000) { sure = performance.now(); $('reset').textContent = 'Sure? Tap again to delete all'; setTimeout(() => { $('reset').textContent = 'Start all over'; }, 4000); return; } wipe(); store.fresh = true; save(store); location.reload(); }; // fresh: a visit to the old address must not bring it all back
 const speaker = () => { sound.mute(!!store.muted); $('mute2').textContent = store.muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-label', store.muted ? 'Sound off' : 'Sound on'); $('mute').innerHTML = `<svg viewBox="0 0 28 28" fill="none" stroke="#1c1235" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v7h5l7 6v-19l-7 6z" fill="#fff"/>${store.muted ? '<path d="M20.5 11l5 6M25.5 11l-5 6"/>' : '<path d="M20 10q3 4 0 8M23.5 7q5.5 7 0 14"/>'}</svg>`; };
 $('mute').onclick = $('mute2').onclick = () => { store.muted = !store.muted; save(store); sound.unlock(); speaker(); };
 
@@ -261,5 +262,6 @@ $('update').onclick = () => { $('update').textContent = 'Updating'; update(); };
 $('version').textContent = `v${VERSION}`; try { if (history.state) history.replaceState(null, ''); } catch { /* fine */ } speaker(); resize(); fonts().then(resize);
 // Every visit begins with a tap, because phones let no sound start without one. Then the dark slides away, as when a rider has passed the camera
 $('go-in').onclick = () => { if (state !== 'enter') return; sound.unlock(); entered = performance.now() / 1000; home(); $('enter').classList.add('gone'); setTimeout(() => $('enter').remove(), 800); };
+moveOut(() => store, () => (state === 'enter' || state === 'start') && $('sheet').hidden);
 new ResizeObserver(resize).observe(stage); requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('debug')) window.game = { get s() { return s; }, get state() { return state; }, input, store, pause, resume }; // for the scripts that test the game

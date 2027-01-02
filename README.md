@@ -2,7 +2,7 @@
 
 A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four pipes, and a granny with a cup of tea.
 
-**Play the test version:** https://lebbe.github.io/teabreak/
+**Play:** https://teabreak.blurt.trade/
 
 - **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
 - **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
@@ -38,6 +38,7 @@ npm test
 | `js/song.js`, `js/player.js` | What the editor does to notes and blocks, and how it plays them |
 | `js/hands.js`, `js/old.js` | Dragging and keys for both windows, and songs from the first editor |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |
+| `js/move.js` | Hands over stars and best scores from the old address to the new one |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |
 
@@ -45,7 +46,7 @@ Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).
 
 ## The song editor
 
-**https://lebbe.github.io/teabreak/editor.html** can change every song in the game, the menu song too, and make new ones. Mouse and keys work as in Ableton Live, and `?` shows them all. Changes are kept in the browser.
+**https://teabreak.blurt.trade/editor.html** can change every song in the game, the menu song too, and make new ones. Mouse and keys work as in Ableton Live, and `?` shows them all. Changes are kept in the browser.
 
 - **Pieces** are made in a piano roll, and are 1 to 32 bars long.
 - **The song** is made of blocks that play the pieces. The track decides the instrument, so a guitar piece on the bass track is played by the bass. Each block can be moved up or down in half notes, made louder or softer, and have its start or end muted.
@@ -53,10 +54,14 @@ Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).
 
 ## Testing
 
-GitHub Pages serves the branch `main`, folder `/ (root)`. Everything pushed to `main` reaches the testers within a few minutes. The version number is at the bottom of the first screen, and the game offers a button when a newer one is out.
+The blurt.trade server fetches the branch `main` every five minutes, so everything pushed to `main` reaches the testers within a few minutes. The version number is at the bottom of the first screen, and the game offers a button when a newer one is out.
 
 Found something? [Open an issue](https://github.com/lebbe/teabreak/issues) with the version number, the phone and the browser.
 
-## Moving to an address of its own
+## The address
 
-The address of the game is written in `index.html` (`og:url` and `og:image`) and in this file. Progress is stored per address and does not follow by itself.
+The game lives at https://teabreak.blurt.trade/, set up with `deploy/setup.sh` from [Skiparazzi](https://github.com/lebbe/skiparazzi). The address is written in `js/move.js` (`HOME`), in `index.html` (`og:url` and `og:image`) and in this file.
+
+Keep GitHub Pages on, without a custom domain. The old address sends its players to the new one with their stars and best scores (`js/move.js`). With a custom domain, GitHub redirects before the game can hand over anything. Anything new that is kept in the store must be added to `merge` in `js/move.js`, or it stays behind.
+
+Songs made in the editor do not follow. Export them from https://lebbe.github.io/teabreak/editor.html and open the files at the new address.
