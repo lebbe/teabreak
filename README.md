@@ -7,6 +7,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 - **Hold** to crouch and go faster, **let go** at the edge to jump, **swipe** for tricks.
 - **Swipe sideways and hold** to spin on. **Hold, swipe up or down, and let go at the edge** for a flip.
 - Tank can **hold his thumb still in the air** after a flip has started, for a double or a triple. Hold and swipe on for a grab or a spin at the same time.
+- On a computer the mouse works like the thumb, and so does the keyboard: **hold Space** and let go at the edge, and use the **arrow keys** as swipes.
 - A run is one minute. Whoever falls gets up again, but has lost time, speed and the row of good landings.
 - **Hold and swipe sideways before the jump**: towards the wall he stays on the edge, away from it he throws himself out. Every rider has his own version, and the game has a manual.
 - The crowd asks for tricks. Doing them gives points.
@@ -43,6 +44,8 @@ npm test
 | `js/blurt.js` | Loads accounts and high scores from blurt.trade, where they are kept |
 | `js/move.js` | Hands over stars and best scores from the old address to the new one |
 | `js/menu.js` | What the menus are made of |
+| `js/keys.js` | Turns Space and the arrow keys into what a thumb would have done |
+| `js/device.js` | Phone or computer, and the words for a keyboard. In doubt it is a phone |
 | `js/main.js` | Loop, touch, screens |
 
 Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).

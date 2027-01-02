@@ -1,6 +1,7 @@
 // The picture people share, and passing it on.
 import { drawScene, place, STAND } from './scene.js';
 import { INK } from './art.js';
+import { computer } from './device.js';
 export const NAME = 'Tea Break 720', HOME = /(^|\.)(claude[\w-]*\.\w+|localhost|127\.0\.0\.1)$/.test(location.hostname) || self !== top ? '' : location.origin + location.pathname; // where the game is played. A preview has no address worth printing
 const W = 1080, H = 1330, B = 54, A = W - 2 * B, num = v => Math.floor(v).toLocaleString('en-US');
 export const fonts = () => Promise.race([Promise.all(['400 40px "Lilita One"', '800 40px Nunito'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 4000))]).catch(() => {}); // a canvas doesn't wait for fonts by itself
@@ -23,5 +24,5 @@ export function show(img, c) { img.src = small(c); }
 export async function share(c, message) {
   const words = `${message} ${HOME}`.trim();
   if (can) try { const file = new File([c.blob], 'tea-break-720.jpg', { type: 'image/jpeg' }), data = { text: words }; if (navigator.canShare?.({ files: [file], text: words })) data.files = [file]; await navigator.share(data); return 'Shared!'; } catch (e) { if (e.name === 'AbortError') return ''; }
-  try { await navigator.clipboard.writeText(words); return 'Score copied, ready to paste'; } catch { return 'Hold the picture'; }
+  try { await navigator.clipboard.writeText(words); return 'Score copied, ready to paste'; } catch { return computer ? 'Right-click the picture to save it' : 'Hold the picture'; }
 }

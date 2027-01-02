@@ -53,7 +53,7 @@ export function picture(id, look, t) {
 // The swipe sign beside a name. Towards and away are drawn with the wall on the right, as in the pictures
 const sign = way => way === 'toward' || way === 'away' ? `<span class="man-wall">${arrow(way === 'toward' ? 'right' : 'left')}<i></i></span>` : arrow(way);
 // One picture for both directions: the wall is the one he is riding to
-function key(r) {
+function key(r, tell) {
   const half = (d, x) => { // d: 1 rides right, -1 rides left
     const X = u => x + 85 + d * u, head = (u, y, k) => `M${X(u - 8 * k)} ${y - 8}L${X(u)} ${y}L${X(u - 8 * k)} ${y + 8}`;
     const swipe = (from, to, y, label) => `<path d="M${X(from)} ${y}H${X(to)}${head(to, y, Math.sign(to - from))}" fill="none" stroke="${RED}" stroke-width="5"/><text x="${X((from + to) / 2)}" y="${y - 12}">${label}</text>`;
@@ -61,17 +61,18 @@ function key(r) {
       + `<path d="M${X(-60)} 116H${X(-34)}M${X(-54)} 104H${X(-34)}" stroke="${INK}" stroke-width="3" stroke-dasharray="2 7" fill="none"/><circle cx="${X(-14)}" cy="112" r="11" fill="${RED}" stroke="${INK}" stroke-width="3"/>`
       + swipe(2, 50, 44, name(r.wall)) + swipe(-6, -54, 82, name(r.out));
   };
-  return `<figure class="man-key"><svg viewBox="0 0 350 148" stroke-linecap="round" stroke-linejoin="round" text-anchor="middle" role="img" aria-label="Swipe toward the wall you ride to for ${name(r.wall)}, away from it for ${name(r.out)}">${half(-1, 0)}<path d="M175 6V142" stroke="${INK}" stroke-width="2" stroke-dasharray="1 8"/>${half(1, 180)}</svg><figcaption>The wall you ride to changes. So does the swipe.</figcaption></figure>`;
+  return `<figure class="man-key"><svg viewBox="0 0 350 148" stroke-linecap="round" stroke-linejoin="round" text-anchor="middle" role="img" aria-label="Toward the wall you ride to for ${name(r.wall)}, away from it for ${name(r.out)}">${half(-1, 0)}<path d="M175 6V142" stroke="${INK}" stroke-width="2" stroke-dasharray="1 8"/>${half(1, 180)}</svg><figcaption>${tell('The wall you ride to changes. So does the swipe.')}</figcaption></figure>`;
 }
-const card = (q, look) => `<article class="man-card"><div class="man-pic" data-trick="${q.id}">${picture(q.id, look)}</div><div class="man-text">`
+const card = (q, look, tell) => `<article class="man-card"><div class="man-pic" data-trick="${q.id}">${picture(q.id, look)}</div><div class="man-text">`
   + `<div class="man-name">${sign(q.way)}<h4>${q.name}</h4></div><small>${q.pts.toLocaleString('en-US')}${q.way === 'side' ? '+' : ''} points</small>`
-  + `<p>${q.how}</p>${q.times ? q.times.map(([n, what, pts]) => `<p class="man-times">${arrow(q.way)}${hold}<b>${what[0].toUpperCase() + what.slice(1)}</b>${pts.toLocaleString('en-US')}</p>`).join('') : ''}${q.more ? `<p class="man-more">${q.more[0].toUpperCase() + q.more.slice(1)}</p>` : ''}</div></article>`;
+  + `<p>${tell(q.how)}</p>${q.times ? q.times.map(([n, what, pts]) => `<p class="man-times">${arrow(q.way)}${hold}<b>${what[0].toUpperCase() + what.slice(1)}</b>${pts.toLocaleString('en-US')}</p>`).join('') : ''}${q.more ? `<p class="man-more">${q.more[0].toUpperCase() + q.more.slice(1)}</p>` : ''}</div></article>`;
 const LEAD = { snow: 'Hold, swipe, then let go at the edge.', air: 'Swipe while you fly. Finish before you land.' };
 
 const BASE = [['Hold', 'Go faster'], ['Let go at the edge', 'Jump. The closer to the edge, the higher'], ['The crowd asks', 'Do it for extra points. Blue is before the jump, yellow is in the air']];
-export function manual(who, look) {
+// tell: changes the words for someone with a keyboard. more: one more line for the list at the top
+export function manual(who, look, tell = t => t, more = []) {
   const list = tricks(who);
-  return `<div class="man"><button id="learn3">Play the tutorial</button><section><ul class="man-base">${BASE.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul></section>${['snow', 'air'].map(when => `<section><h3>${badge(when)}</h3><p class="man-lead">${LEAD[when]}</p>${when === 'snow' ? key(RIDERS[who]) : ''}${list.filter(q => q.when === when).map(q => card(q, look)).join('')}</section>`).join('')}`
+  return `<div class="man"><button id="learn3">Play the tutorial</button><section><ul class="man-base">${[...BASE, ...more].map(([a, b]) => `<li><b>${tell(a)}</b>${b}</li>`).join('')}</ul></section>${['snow', 'air'].map(when => `<section><h3>${badge(when)}</h3><p class="man-lead">${tell(LEAD[when])}</p>${when === 'snow' ? key(RIDERS[who], tell) : ''}${list.filter(q => q.when === when).map(q => card(q, look, tell)).join('')}</section>`).join('')}`
     + '<p class="man-end">Mix flips, spins and grabs in one jump for more points.</p></div>';
 }
 
