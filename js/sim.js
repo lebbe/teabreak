@@ -1,12 +1,14 @@
 // The rules. No drawing, no clock, no chance: the same thumb always gives the same run.
 // The rider moves along the U of the pipe: p is the distance along the snow from the middle, v the speed (right is positive).
+import { sin, cos, exp } from './exact.js';
 export const DT = 1 / 60, G = 1400, AIR_G = 1000, R = 190, FLAT = 70, VERT = 26, EDGE = FLAT + R * Math.PI / 2 + VERT, LIP = R + VERT, WALL = FLAT + R, METER = 40;
 export const MINUTE = 60, FLIP_WINDOW = .13, POP_WINDOW = .2, PERFECT = .05, LATE = .12, GRAB = .45;
 export const STAY = .8, TIRED = 2.6, BLEND = .2; // on the edge: the shortest stay, when he tips over, and the time it takes to get up there and down again
 export const FLIPS = [600, 1500, 3000], SPIN = 300; // points
 export const OUT = 1.5; // how long it takes to throw oneself out from the wall and get back in shape
 export const LIE = .95, UP = 1.3, GO = 1.65; // after a fall: gets up, stands, and is on his way again
-const SLOW = Math.sqrt(90 ** 2 + 2 * G * LIP); // what the drop from the edge gives at the bottom: the speed every run starts with
+const sq = x => x * x;
+const SLOW = Math.sqrt(90 * 90 + 2 * G * LIP); // what the drop from the edge gives at the bottom: the speed every run starts with
 const POP = 135, PUSH = 275, DRAG = .0003;
 
 // What each rider can do. up and down are the swipes in the air. wall and out are swiped before the jump, towards the wall and away from it. flips: how many somersaults in one jump
@@ -28,7 +30,7 @@ export const PIPES = {
 };
 export function ground(p) { // where on the U: x, height, and how steep
   const a = Math.abs(p), k = Math.sign(p) || 1; if (a <= FLAT) return { x: p, y: 0, a: 0 };
-  const t = (a - FLAT) / R; if (t < Math.PI / 2) return { x: k * (FLAT + R * Math.sin(t)), y: R * (1 - Math.cos(t)), a: k * t };
+  const t = (a - FLAT) / R; if (t < Math.PI / 2) return { x: k * (FLAT + R * sin(t)), y: R * (1 - cos(t)), a: k * t };
   return { x: k * WALL, y: R + a - FLAT - R * Math.PI / 2, a: k * Math.PI / 2 };
 }
 export const create = (who = 'billie', where = 'sunny', seed = 1) => ({ who, me: RIDERS[who], where, town: seed, pipe: PIPES[where], luck: seed * 7919 % 2147483646 + 1, wind: PIPES[where].wind ? (seed % 2 ? 1 : -1) : 0, call: null, asked: 0, wait: 2, lastT: 0, last: '', perfectRow: 0, p: -EDGE, v: 90, dir: 1, face: 1, bend: 0, rise: 0, held: false, arm: null, popped: false, flipNext: null, spinNext: 0, still: 0, swiped: false, air: null, hang: null, tick: 0, left: MINUTE, score: 0, flow: 0, seen: {}, mode: 'run', by: '', rest: 0, events: [],
@@ -36,9 +38,9 @@ export const create = (who = 'billie', where = 'sunny', seed = 1) => ({ who, me:
 
 // In the tutorial (free) the clock stands still, nobody asks for anything, and only holds what he has learnt so far
 const may = (s, what) => { if (!s.only || s.only.has(what)) return true; s.events.push({ type: 'notyet' }); return false; };
-export const airTime = s => 2 * Math.sqrt(Math.max(0, (Math.abs(s.v) + 110) ** 2 - 2 * G * (LIP - ground(s.p).y))) / AIR_G;
+export const airTime = s => 2 * Math.sqrt(Math.max(0, sq(Math.abs(s.v) + 110) - 2 * G * (LIP - ground(s.p).y))) / AIR_G;
 // The speed it takes to stay T seconds in the air: at the edge, and down at the bottom
-export const edgeSpeed = T => T * AIR_G / 2, bottomSpeed = T => Math.sqrt(edgeSpeed(T) ** 2 + 2 * G * LIP);
+export const edgeSpeed = T => T * AIR_G / 2, bottomSpeed = T => Math.sqrt(sq(edgeSpeed(T)) + 2 * G * LIP);
 // Does he know everything this wish takes?
 const knows = (s, c) => !s.only || [c.stunt, c.flip && `snow ${c.flip.dir}`, c.spin && 'spin', c.spin > 360 && 'more', ...c.grabs.map(g => g === s.me.up ? 'up' : 'down')].every(w => !w || s.only.has(w));
 const say = (s, type, more) => s.events.push({ type, ...more });
@@ -46,19 +48,19 @@ const say = (s, type, more) => s.events.push({ type, ...more });
 function fall(s, by) { s.mode = 'fall'; s.by = by; s.rest = 0; s.tumble = s.dir; s.air = null; s.hang = null; s.arm = null; s.flipNext = null; s.spinNext = 0; s.popped = s.perfect = false; s.rise = s.flow = s.perfectRow = s.lastT = 0; s.call = null; s.wait = 1; s.stats.falls++; say(s, 'crash', { by }); }
 function lying(s) {
   const was = s.rest; s.rest += DT; s.bend = 0; s.face += (s.dir - s.face) * .15; if (was < LIE && s.rest >= LIE) say(s, 'up');
-  if (s.rest < UP) { s.p *= Math.exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.v = 0; return; }
+  if (s.rest < UP) { s.p *= exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.v = 0; return; }
   if (s.left <= 0) { s.by = ''; s.mode = 'run'; return; } // the bell rang while he lay there
-  s.v = s.dir * Math.sqrt(Math.max(0, ((s.slow || SLOW) * Math.min(1, (s.rest - UP) / (GO - UP))) ** 2 - 2 * G * ground(s.p).y)); s.p += s.v * DT; if (s.rest >= GO) { s.by = ''; s.mode = 'run'; }
+  s.v = s.dir * Math.sqrt(Math.max(0, sq((s.slow || SLOW) * Math.min(1, (s.rest - UP) / (GO - UP))) - 2 * G * ground(s.p).y)); s.p += s.v * DT; if (s.rest >= GO) { s.by = ''; s.mode = 'run'; }
 }
 // Seconds until the edge, or Infinity when he is on the way down or can't get there
 export function toEdge(s) { if (s.air || s.p * s.v <= 0) return Infinity; const left = EDGE - Math.abs(s.p); return left / Math.max(1, Math.abs(s.v)); }
-export const reaches = (s, extra = 0) => (Math.abs(s.v) + extra) ** 2 > 2 * G * (LIP - ground(s.p).y);
+export const reaches = (s, extra = 0) => sq(Math.abs(s.v) + extra) > 2 * G * (LIP - ground(s.p).y);
 
 // What we see is a little behind, and so is the touch of a phone. Who lets go as he sees the rider at the edge is really late, so there is more room after the edge (LATE) than before it (PERFECT)
 const count = s => { s.stats.perfect++; s.stats.perfectRow = Math.max(s.stats.perfectRow, ++s.perfectRow); };
 function late(s) {
   const a = s.air; if (!a?.held || a.t > LATE * s.pipe.win - DT / 2) return; a.held = false; a.perfect = true; s.popped = true; count(s);
-  a.vz += POP; a.T = a.t + (a.vz + Math.sqrt(a.vz ** 2 + 2 * AIR_G * a.h)) / AIR_G; // the push comes now, and he flies nearly as long as if he had let go in time
+  a.vz += POP; a.T = a.t + (a.vz + Math.sqrt(a.vz * a.vz + 2 * AIR_G * a.h)) / AIR_G; // the push comes now, and he flies nearly as long as if he had let go in time
   say(s, 'pop', { q: 1, perfect: true });
 }
 function letGo(s) {
@@ -148,7 +150,7 @@ function stay(s) {
 // input: { held, press, release, swipes: [] }. The caller empties press, release and swipes after each step.
 export function step(s, input) {
   s.events = []; if (s.mode === 'over') return s; s.tick++;
-  if (s.mode === 'glide') { s.rest += DT; s.p *= Math.exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.bend = 0; s.face += (s.dir - s.face) * .15; if (s.rest > 1.5) { s.mode = 'over'; say(s, 'over'); } return s; }
+  if (s.mode === 'glide') { s.rest += DT; s.p *= exp(-DT * 3.4 * Math.min(1, s.rest * 3)); s.bend = 0; s.face += (s.dir - s.face) * .15; if (s.rest > 1.5) { s.mode = 'over'; say(s, 'over'); } return s; }
   const was = Math.ceil(s.left); if (!s.free) s.left = Math.max(0, MINUTE - s.tick * DT); if (s.left < 5.01 && s.left > 0 && Math.ceil(s.left) !== was) say(s, 'tick');
   if (s.mode === 'fall') { if (input.press) s.held = true; if (input.release) s.held = false; lying(s); if (s.mode === 'fall') return s; input = {}; }
   if (input.press) { s.held = true; s.still = 0; s.swiped = false; } for (const w of input.swipes || []) swipe(s, w); if (input.release && s.held) { s.held = false; letGo(s); } if (s.mode !== 'run') return s;
@@ -162,7 +164,7 @@ export function step(s, input) {
     if (!a.grab && a.T - a.t < .3) s.face += (-a.side - s.face) * .16;
     if (a.h <= 0 && a.vz < 0) land(s);
   } else {
-    const e = ground(s.p); s.v -= G * Math.sin(e.a) * DT; if (Math.abs(s.v) > 4) { const d = Math.sign(s.v); if (d !== s.dir) { s.dir = d; s.popped = false; s.spinNext = 0; if (s.arm?.dir === 'wall') s.arm = null; if (s.arm) { fall(s, 'slow'); return s; } } } // turned back below the edge with a flip wound up
+    const e = ground(s.p); s.v -= G * sin(e.a) * DT; if (Math.abs(s.v) > 4) { const d = Math.sign(s.v); if (d !== s.dir) { s.dir = d; s.popped = false; s.spinNext = 0; if (s.arm?.dir === 'wall') s.arm = null; if (s.arm) { fall(s, 'slow'); return s; } } } // turned back below the edge with a flip wound up
     s.v += (s.held ? s.dir * PUSH * s.me.push * s.pipe.push : -Math.sign(s.v) * Math.min(Math.abs(s.v), 28)) * DT; s.v -= s.v * Math.abs(s.v) * DRAG * DT; s.p += s.v * DT; s.face += (s.dir - s.face) * .15;
     if (Math.abs(s.p) >= EDGE && s.p * s.v > 0) {
       const side = Math.sign(s.p), vz = Math.abs(s.v); s.p = side * EDGE;

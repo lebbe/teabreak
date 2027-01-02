@@ -22,6 +22,8 @@ npm test
 | File | What |
 | --- | --- |
 | `js/sim.js` | The rules. No drawing, no clock, no chance |
+| `js/tape.js` | Records a run and plays it again |
+| `js/exact.js` | Sines and the like that are the same in every browser |
 | `js/unlocks.js` | Missions, stars and the journey |
 | `js/scene.js` | The four pipes: light and weather |
 | `js/stamps.js` | A fixed number of small pictures that are drawn once and used again: people, trees |
@@ -52,6 +54,12 @@ Fonts: Lilita One and Nunito, under the Open Font License (see `fonts/`).
 - **Pieces** are made in a piano roll, and are 1 to 32 bars long.
 - **The song** is made of blocks that play the pieces. The track decides the instrument, so a guitar piece on the bass track is played by the bass. Each block can be moved up or down in half notes, made louder or softer, and have its start or end muted.
 - **Export** saves the whole song as one file. Put it in `songs/` under the same name as the old one, and the game plays it. The editor can open the file again. The pieces can also be saved as MIDI files.
+
+## Recordings
+
+`js/tape.js` takes down what the thumb does. The recording goes to blurt.trade with the score, where the run is played again with a copy of the rules to see that the score is real. Luck is drawn there too: a run is played on a ticket with the seed for the crowd and the wind, fetched ahead. Without one (offline) the run works, but may not count on the lists.
+
+**After any change to `sim.js`, `exact.js` or `tape.js`:** raise `RULES` in `js/store.js`, put the new fingerprint in `test/rules.test.js`, run `npm run game-rules` in blurt.trade, and deploy blurt.trade before this is pushed.
 
 ## Testing
 
