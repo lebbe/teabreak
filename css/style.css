@@ -107,3 +107,4 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 #enter button{position:relative;min-height:62px;font-size:26px;padding:0 22px;background:var(--sun);box-shadow:0 0 0 5px #fff}
 #enter p{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));font-size:15px}
 #enter.gone{pointer-events:none}#enter.gone>*{opacity:0;transition:opacity .12s}#enter.gone::before{transform:translate(-105%,45%);transition:transform .7s cubic-bezier(.35,0,.8,.7)}
+#ranks2.hot{background:#7fe39f}
