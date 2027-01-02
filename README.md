@@ -12,7 +12,7 @@ A one-thumb snowboard halfpipe game for the phone. One minute, four riders, four
 - The crowd asks for tricks. Doing them gives points.
 - Pick a pipe. Missions there give stars, and stars open the next pipe and clothes. All stars together open the next rider, at 15, 35 and 55. They never give points.
 
-Plain ES modules, no build step, no dependencies, client only.
+Plain ES modules, no build step, no dependencies, client only. Accounts and high scores are kept by [blurt.trade](https://blurt.trade), and the game works without them.
 
 ```bash
 npm start   # serve it
@@ -38,6 +38,7 @@ npm test
 | `js/song.js`, `js/player.js` | What the editor does to notes and blocks, and how it plays them |
 | `js/hands.js`, `js/old.js` | Dragging and keys for both windows, and songs from the first editor |
 | `js/school.js` | The tutorial: what is taught in which order, and when the time stops |
+| `js/blurt.js` | Loads accounts and high scores from blurt.trade, where they are kept |
 | `js/move.js` | Hands over stars and best scores from the old address to the new one |
 | `js/menu.js` | What the menus are made of |
 | `js/main.js` | Loop, touch, screens |

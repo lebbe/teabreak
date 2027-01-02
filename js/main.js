@@ -6,6 +6,7 @@ import { check as achieve, count, riderOpen, pipeOpen, wearOpen, opened, onward,
 import { STAR, POWER, road, starRow, goal, missionList, riderList, wearList, pipePic, face, figure, short, pipeList, leftToDo } from './menu.js';
 import { load, save, RULES } from './store.js';
 import { arrive, leave as moveOut } from './move.js';
+import { join, standing } from './blurt.js';
 import { picture, show, share, holdTip, text, fonts } from './share.js';
 import { arrow, moment, hold } from './signs.js';
 import { manual, picture as still1, play as move } from './manual.js';
@@ -80,7 +81,7 @@ const layer = name => { try { if (history.state?.layer !== name) history.pushSta
 // The way into a run: the title, then where to ride, then a countdown on the edge with what is left to do there
 function home() {
   theme(); state = 'start'; finger = null; s = waiting(); was = place(s); fx = new Effects(); trail = new Trail(); school = null;
-  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
+  only('start', 'mute', 'version', ...(green() ? [] : ['top'])); $('learn1').hidden = green(); $('ranks1').hidden = !blurt || green(); $('dotW').hidden = !news.outfit.some(id => id.endsWith('.' + store.who)); resize(); check();
 }
 // ---- who to ride with. A new rider keeps his padlock until one has seen it fall off, like the pipes ----
 const newcomers = () => ORDER.filter(who => riderOpen(store.done, who) && !store.met.includes(who)); if (!store.met) store.met = ORDER.filter(who => riderOpen(store.done, who));
@@ -202,13 +203,18 @@ async function finish() {
     + got.filter(g => g.kind === 'outfit').map(g => `<button data-put="${g.id}">${figure(dress(who, g.id), 'cheer')}<span>New outfit: ${OUTFITS[g.id].name}</span><em></em></button>`).join(''); before = mine().wear; worn();
   $('got').hidden = !(got.length + doneNow.length); $('next').innerHTML = big ? '' : [m ? `Next: ${m}` : 'All missions done here', goal(t, who)].filter(Boolean).join('<br>');
   $('trip').innerHTML = road(t, who, s.where, got.map(g => g.id));
-  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; $('version').hidden = $('end').scrollHeight > $('end').clientHeight + 8; if (got.length) sound.play('unlock'); check();
+  music.far(true); music.quiet(true); state = 'end'; endAt = performance.now(); $('toast').classList.remove('go'); $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; only('end', 'version'); rank(); $('learn2').hidden = !(s.stats.landed < 6 || s.stats.falls > 4); $('end').scrollTop = 0; $('version').hidden = $('end').scrollHeight > $('end').clientHeight + 8; if (got.length) sound.play('unlock'); check(); blurt?.submit({ [run.where]: run.score });
 }
 // A new outfit on the end screen: a tap puts it on, and one more takes it off again
 let before = 'own';
 function worn() { for (const b of $('got').querySelectorAll('[data-put]')) { const on = b.dataset.put === mine().wear; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('em').innerHTML = on ? `On ${TICK}` : 'Put on'; } }
 $('got').onclick = e => { const id = e.target.closest('[data-put]')?.dataset.put; if (!id || early()) return; mine().wear = mine().wear === id ? before : id; news.outfit = news.outfit.filter(q => q !== `${id}.${store.who}`); save(store); sound.unlock(); sound.play('arm'); worn(); };
 function go(o) { mine().where = o.id; save(store); }
+// ---- high scores: one list for each pipe, kept by blurt.trade ----
+let blurt = null; const LISTS = WHERE.map(id => ({ id, label: PIPES[id].name.replace(/ pipe$/, '') }));
+function rank(places) { $('ranks2').hidden = !blurt; $('ranks2').textContent = standing(blurt?.user, places); } // where this run took him
+$('ranks1').onclick = () => blurt.scores(LISTS, mine().where); $('ranks2').onclick = () => { if (!early()) blurt.scores(LISTS, s.where); };
+join('teabreak', { rules: RULES, onUser: () => rank(), onPlaces: rank }).then(b => { blurt = b; if (b && state === 'start') $('ranks1').hidden = green(); });
 const early = () => performance.now() - endAt < 450; // not by the same tap that ended the run
 $('again').onclick = () => { if (early()) return; sound.unlock(); if (newcomers().length) careers(); else pick(); };
 $('snap').onclick = async () => { if (early()) return; const r = await share(shot, text(s)); if (r) { $('tip').textContent = r; setTimeout(() => { $('tip').textContent = holdTip ? 'Hold the picture to save it' : ''; }, 2600); } }; // the picture is what one shares, so the picture is the button

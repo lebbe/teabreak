@@ -78,7 +78,7 @@ em{position:absolute;top:6px;right:6px;font:400 14px/1 "Lilita One",sans-serif;b
 .way{width:20px;height:20px;flex:none}.moment{width:36px;height:30px;flex:none}
 .when{display:inline-flex;align-items:center;gap:5px;font:800 14px/1.1 Nunito,sans-serif;color:var(--ink);padding:2px 9px 2px 4px;border-radius:10px}.when.snow{background:#bfe8ff}.when.air{background:#ffe98a}
 
-#learn1{min-height:44px;font-size:18px;margin:2px 0 4px}#learn2{width:100%;max-width:380px}
+#first{display:flex;justify-content:center;gap:8px}#learn1,#ranks1{min-height:44px;font-size:18px;margin:2px 0 4px}#ranks2{width:100%;max-width:380px;min-height:48px;font-size:19px;margin-top:2px}#learn2{width:100%;max-width:380px}
 #hud.learning b,#hud.learning #flow{display:none}#hud.learning #stop{right:8px}
 #school{position:absolute;left:8px;right:66px;top:calc(6px + var(--top));background:#fff;border:3px solid var(--ink);border-radius:16px;padding:7px 12px 8px;pointer-events:none}#say{font:400 21px/1.12 "Lilita One",sans-serif;text-wrap:balance;margin:5px 0 6px}
 #dots,.dots{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}#dots i,.dots i{height:6px;border-radius:3px;background:#d9d3ea}#dots .on,.dots .on{background:var(--ink)}#dots .now,.dots .now{background:#ffb52e}
